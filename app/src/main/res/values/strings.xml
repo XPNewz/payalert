@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">PayAlert</string>
+    <string name="channel_payment_alerts_name">Payment Request Alerts</string>
+    <string name="channel_payment_alerts_desc">High priority ringing alerts when you are assigned as the payer</string>
+    <string name="channel_updates_name">Payment Updates</string>
+    <string name="channel_updates_desc">Updates regarding payment approvals, proofs, and status changes</string>
+    <string name="notification_view_request">VIEW REQUEST</string>
+    <string name="notification_reject_payment">REJECT</string>
+    <string name="action_open_upi">OPEN WITH UPI</string>
+    <string name="action_upload_proof">UPLOAD PAYMENT PROOF</string>
+    <string name="status_pending">Pending</string>
+    <string name="status_approved">Approved</string>
+    <string name="status_rejected">Rejected</string>
+    <string name="status_proof_submitted">Proof Submitted</string>
+    <string name="status_verified_paid">Verified &amp; Paid</string>
+    <string name="status_payment_failed">Payment Failed</string>
+    <string name="status_expired">Expired</string>
+</resources>

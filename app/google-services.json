@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "873257966360",
+    "project_id": "payalert-8af18",
+    "storage_bucket": "payalert-8af18.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:873257966360:android:fcd1164ac7f23a762bdc6d",
+        "android_client_info": {
+          "package_name": "com.payalert.app.debug"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyADHdGXt6xxuwnqG_NA2NsWWw9IQZXR1fY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:873257966360:android:fcd1164ac7f23a762bdc6e",
+        "android_client_info": {
+          "package_name": "com.payalert.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyADHdGXt6xxuwnqG_NA2NsWWw9IQZXR1fY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
