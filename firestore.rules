@@ -1,0 +1,114 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isUser(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    function isGroupMember(groupId) {
+      return isAuthenticated() &&
+        request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.memberUids;
+    }
+
+    // --- USERS COLLECTION ---
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isUser(userId);
+      allow update: if isUser(userId) && 
+        // Cannot change user's own uid or email to someone else's
+        request.resource.data.uid == userId;
+      allow delete: if false;
+    }
+
+    // --- GROUPS COLLECTION ---
+    match /groups/{groupId} {
+      // Authenticated users can read group details to preview and join
+      allow read: if isAuthenticated();
+      // Any authenticated user can create a group
+      allow create: if isAuthenticated() &&
+        request.resource.data.createdBy == request.auth.uid &&
+        request.auth.uid in request.resource.data.memberUids;
+      // Existing members or joining user via invitation can update memberUids
+      allow update: if isAuthenticated() && (
+        request.auth.uid in resource.data.memberUids ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids'])
+      );
+      allow delete: if isAuthenticated() && resource.data.createdBy == request.auth.uid;
+    }
+
+    // --- GROUP INVITATIONS ---
+    match /groupInvitations/{invitationId} {
+      // Any authenticated user can look up active invitations by code
+      allow read: if isAuthenticated();
+      // Group members or group creator can create an invitation for the group
+      allow create: if isAuthenticated() && (
+        request.resource.data.createdBy == request.auth.uid ||
+        isGroupMember(request.resource.data.groupId)
+      );
+      // Group members can revoke/update, or joining user can add themselves to usedBy
+      allow update: if isAuthenticated() && (
+        isGroupMember(resource.data.groupId) ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy'])
+      );
+      allow delete: if false;
+    }
+
+    // --- PAYMENT REQUESTS ---
+    match /paymentRequests/{requestId} {
+      // Authorized group members can read all requests in their group
+      allow read: if isAuthenticated() && isGroupMember(resource.data.groupId);
+
+      // Any authorized group member can create a payment request
+      allow create: if isAuthenticated() &&
+        isGroupMember(request.resource.data.groupId) &&
+        request.resource.data.requesterUid == request.auth.uid &&
+        request.resource.data.amount > 0 &&
+        request.resource.data.status == 'PENDING';
+
+      // Updates strictly controlled by role and state machine
+      allow update: if isAuthenticated() && isGroupMember(resource.data.groupId) && (
+        // Payer can approve, reject, or submit proof
+        (request.auth.uid == resource.data.selectedPayerUid && (
+          (resource.data.status == 'PENDING' && request.resource.data.status in ['APPROVED', 'REJECTED']) ||
+          (resource.data.status == 'APPROVED' && request.resource.data.status in ['PROOF_SUBMITTED', 'REJECTED', 'PAYMENT_FAILED'])
+        )) ||
+        // Requester can verify payment or cancel pending request
+        (request.auth.uid == resource.data.requesterUid && (
+          (resource.data.status == 'PROOF_SUBMITTED' && request.resource.data.status == 'VERIFIED_PAID') ||
+          (resource.data.status == 'PENDING' && request.resource.data.status == 'REJECTED')
+        ))
+      );
+
+      allow delete: if false;
+    }
+
+    // --- PAYMENT PROOFS ---
+    match /paymentProofs/{proofId} {
+      // Authorized group members can view payment proofs
+      allow read: if isAuthenticated() && isGroupMember(resource.data.groupId);
+      // Selected payer can upload proof
+      allow create: if isAuthenticated() &&
+        isGroupMember(request.resource.data.groupId) &&
+        request.resource.data.uploadedByUid == request.auth.uid &&
+        request.resource.data.verificationStatus == 'UNVERIFIED';
+      // Requester or authorized member can mark verified
+      allow update: if isAuthenticated() && isGroupMember(resource.data.groupId);
+      allow delete: if false;
+    }
+
+    // --- REQUEST EVENTS / AUDIT LOG ---
+    match /requestEvents/{eventId} {
+      allow read: if isAuthenticated() && isGroupMember(resource.data.groupId);
+      allow create: if isAuthenticated() &&
+        isGroupMember(request.resource.data.groupId) &&
+        request.resource.data.actorUid == request.auth.uid;
+      allow update, delete: if false; // Immutable audit log
+    }
+  }
+}
