@@ -121,7 +121,7 @@ object UpiUriParser {
     }
 
     /**
-     * Builds a clean, universal NPCI-compliant UPI payment URI:
+     * Builds a clean, universal NPCI-compliant UPI payment URI for peer-to-peer requests:
      * upi://pay?pa=...&pn=...&am=...&cu=INR
      *
      * NPCI COMPLIANCE & CROSS-APP COMPATIBILITY RULES:
@@ -131,19 +131,30 @@ object UpiUriParser {
      *    is always populated.
      * 3. 'am' is formatted with 2 decimal places using Locale.US (e.g. 10.00).
      * 4. 'cu' is always 'INR'.
-     * 5. 'mc', 'tr', 'mode', 'orgid' are preserved if originating from a verified merchant QR.
-     * 6. 'tn' (Transaction Note) is clean and URL-encoded.
+     * 5. 'mc', 'tr', 'mode', 'orgid', 'tn' are intentionally STRIPPED for peer-to-peer
+     *    payment requests. These merchant-only parameters cause PhonePe, Google Pay, and
+     *    Paytm to apply merchant-level restrictions (payment method limits, bank security
+     *    blocks). Only Navi and FamPay are lenient enough to ignore them — hence the
+     *    selective failures on the major apps.
+     *
+     *    Background: 'mc' (Merchant Category Code) signals a merchant transaction, which
+     *    triggers RBI/NPCI rules that block credit cards and prepaid instruments.
+     *    'mode' indicates the initiation channel (e.g. QR). 'tr' is a merchant transaction
+     *    ref that can cause deduplication rejections on re-use. 'tn' is stripped for
+     *    consistency and privacy.
      */
     fun buildUpiUri(
         payeeVpa: String,
         payeeName: String = "",
         amount: Double? = null,
         currency: String = "INR",
-        transactionNote: String = "",
-        transactionRef: String = "",
-        merchantCode: String = "",
-        mode: String = "",
-        orgId: String = ""
+        // The following parameters are accepted for API compatibility but intentionally
+        // ignored to ensure cross-app payment success on PhonePe, GPay, and Paytm.
+        @Suppress("UNUSED_PARAMETER") transactionNote: String = "",
+        @Suppress("UNUSED_PARAMETER") transactionRef: String = "",
+        @Suppress("UNUSED_PARAMETER") merchantCode: String = "",
+        @Suppress("UNUSED_PARAMETER") mode: String = "",
+        @Suppress("UNUSED_PARAMETER") orgId: String = ""
     ): String {
         val cleanVpa = sanitizeUpiId(payeeVpa)
         require(isValidUpiId(cleanVpa)) { "Invalid merchant UPI ID: $payeeVpa" }
@@ -168,33 +179,7 @@ object UpiUriParser {
         }
         builder.append("&pn=").append(urlEncode(validName))
 
-        if (merchantCode.isNotBlank()) {
-            val cleanMc = merchantCode.filter { it.isDigit() }.take(4)
-            if (cleanMc.length == 4) {
-                builder.append("&mc=").append(cleanMc)
-            }
-        }
-
-        if (transactionRef.isNotBlank()) {
-            val cleanTr = transactionRef.filter { it.isLetterOrDigit() }.take(35)
-            if (cleanTr.isNotBlank()) {
-                builder.append("&tr=").append(cleanTr)
-            }
-        }
-
-        if (mode.isNotBlank()) {
-            val cleanMode = mode.filter { it.isDigit() }.take(2)
-            if (cleanMode.isNotBlank()) {
-                builder.append("&mode=").append(cleanMode)
-            }
-        }
-
-        if (orgId.isNotBlank()) {
-            val cleanOrgId = orgId.filter { it.isLetterOrDigit() }.take(10)
-            if (cleanOrgId.isNotBlank()) {
-                builder.append("&orgid=").append(cleanOrgId)
-            }
-        }
+        // mc, tr, mode, orgid, tn are intentionally omitted — see KDoc above.
 
         if (amount != null && amount > 0) {
             val formattedAmount = String.format(Locale.US, "%.2f", amount)
@@ -203,19 +188,13 @@ object UpiUriParser {
 
         builder.append("&cu=").append(currency.ifBlank { "INR" })
 
-        if (transactionNote.isNotBlank()) {
-            val cleanNote = transactionNote.replace(Regex("[^a-zA-Z0-9 ]"), " ").trim().take(50)
-            if (cleanNote.isNotBlank()) {
-                builder.append("&tn=").append(urlEncode(cleanNote))
-            }
-        }
-
         return builder.toString()
     }
 
     /**
      * Builds a clean payment URI from a base URI or fallback VPA and amount.
-     * Preserves legitimate merchant tags (mc, mode, orgid, tr) when scanning merchant QRs.
+     * Merchant tags (mc, mode, orgid, tr, tn) are intentionally stripped to ensure
+     * cross-app compatibility with PhonePe, Google Pay, and Paytm. See [buildUpiUri].
      */
     fun buildOrUpdateUri(
         baseUri: String?,
@@ -241,22 +220,18 @@ object UpiUriParser {
             else -> payeeName.ifBlank { "Merchant" }
         }
         val finalAmount = amount ?: parsedBase?.amount
-        val finalMc = if (merchantCode.isNotBlank()) merchantCode else (parsedBase?.merchantCode ?: "")
-        val finalMode = if (mode.isNotBlank()) mode else (parsedBase?.mode ?: "")
-        val finalOrgId = if (orgId.isNotBlank()) orgId else (parsedBase?.orgId ?: "")
-        val finalTr = if (transactionRef.isNotBlank()) transactionRef else (parsedBase?.transactionRef ?: "")
-        val finalTn = if (transactionNote.isNotBlank()) transactionNote else (parsedBase?.transactionNote ?: "")
 
+        // Merchant-specific parameters are passed through to buildUpiUri but will be stripped there.
         return buildUpiUri(
             payeeVpa = finalVpa,
             payeeName = finalName,
             amount = finalAmount,
             currency = currency,
-            transactionNote = finalTn,
-            transactionRef = finalTr,
-            merchantCode = finalMc,
-            mode = finalMode,
-            orgId = finalOrgId
+            transactionNote = transactionNote,
+            transactionRef = transactionRef,
+            merchantCode = merchantCode,
+            mode = mode,
+            orgId = orgId
         )
     }
 
@@ -264,9 +239,9 @@ object UpiUriParser {
      * Sanitizes any existing or stored UPI payment URI:
      * - Fixes pa=%40 to pa=@
      * - Guarantees 'pn' (Payee Name) is always included
-     * - Preserves valid merchant parameters (mc, tr, mode, orgid) from scanned QRs
+     * - Strips merchant-only parameters (mc, tr, mode, orgid, tn) to ensure payments
+     *   proceed on PhonePe, Google Pay, and Paytm (see buildUpiUri for full explanation)
      * - Formats amount to 2 decimal places with Locale.US
-     * - Compliant across all UPI apps (Navi, PhonePe, GPay, Paytm, BHIM, CRED)
      */
     fun sanitizeUri(
         uriString: String?,
@@ -286,12 +261,8 @@ object UpiUriParser {
                 payeeVpa = parsed.payeeVpa,
                 payeeName = parsed.payeeName,
                 amount = fallbackAmount ?: parsed.amount,
-                currency = parsed.currency.ifBlank { "INR" },
-                transactionNote = parsed.transactionNote,
-                transactionRef = parsed.transactionRef,
-                merchantCode = parsed.merchantCode,
-                mode = parsed.mode,
-                orgId = parsed.orgId
+                currency = parsed.currency.ifBlank { "INR" }
+                // mc, tr, mode, orgid, tn intentionally not forwarded — stripped for cross-app compat
             )
         } else if (isValidUpiId(cleanFallbackVpa)) {
             buildUpiUri(payeeVpa = cleanFallbackVpa, amount = fallbackAmount)
@@ -302,20 +273,11 @@ object UpiUriParser {
                 if (isValidUpiId(pa)) {
                     val am = params["am"]?.toDoubleOrNull() ?: fallbackAmount
                     val pn = params["pn"] ?: ""
-                    val tn = params["tn"] ?: ""
-                    val tr = params["tr"] ?: ""
-                    val mc = params["mc"] ?: ""
-                    val mode = params["mode"] ?: ""
-                    val orgId = params["orgid"] ?: ""
                     buildUpiUri(
                         payeeVpa = pa,
                         payeeName = pn,
-                        amount = am,
-                        transactionNote = tn,
-                        transactionRef = tr,
-                        merchantCode = mc,
-                        mode = mode,
-                        orgId = orgId
+                        amount = am
+                        // mc, tr, mode, orgid, tn intentionally stripped
                     )
                 } else {
                     trimmed.replace("%40", "@")

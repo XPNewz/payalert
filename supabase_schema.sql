@@ -34,7 +34,11 @@ CREATE TABLE IF NOT EXISTS public.payment_requests (
     verified_at TIMESTAMPTZ
 );
 
--- 2. Add any columns that might be missing if the table was created earlier
+-- 2. Add any columns that might be missing if the table was created earlier.
+--    IMPORTANT: If you see a PGRST204 "Could not find the 'approved_at' column" error
+--    in the app (visible on the Confirm Request screen), it means your existing table
+--    is missing timestamp columns added in a later migration.
+--    Run this ALTER TABLE in your Supabase SQL Editor to fix it:
 ALTER TABLE public.payment_requests
     ADD COLUMN IF NOT EXISTS currency TEXT DEFAULT 'INR',
     ADD COLUMN IF NOT EXISTS description TEXT DEFAULT '',
@@ -44,6 +48,8 @@ ALTER TABLE public.payment_requests
     ADD COLUMN IF NOT EXISTS proof_image_url TEXT,
     ADD COLUMN IF NOT EXISTS verified_by_uid TEXT,
     ADD COLUMN IF NOT EXISTS verified_by_name TEXT,
+    ADD COLUMN IF NOT EXISTS group_name TEXT DEFAULT '',
+    ADD COLUMN IF NOT EXISTS selected_payer_name TEXT DEFAULT '',
     ADD COLUMN IF NOT EXISTS approved_at TIMESTAMPTZ,
     ADD COLUMN IF NOT EXISTS rejected_at TIMESTAMPTZ,
     ADD COLUMN IF NOT EXISTS proof_submitted_at TIMESTAMPTZ,
