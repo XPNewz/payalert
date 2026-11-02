@@ -1,5 +1,7 @@
 package com.payalert.app.ui.screens.auth
 
+import com.payalert.app.ui.components.PayAlertLogoBadge
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -92,20 +94,11 @@ fun LoginScreen(
                 .verticalScroll(rememberScrollState())
         ) {
             // App Branding Icon
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(76.dp)
-                    .clip(CircleShape)
-                    .background(PrimaryButtonGradient)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.NotificationsActive,
-                    contentDescription = "PayAlert Logo",
-                    tint = Color.White,
-                    modifier = Modifier.size(40.dp)
-                )
-            }
+            PayAlertLogoBadge(
+                size = 76.dp,
+                shape = CircleShape,
+                backgroundColor = NavyPrimary
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
 

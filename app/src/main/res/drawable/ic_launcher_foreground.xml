@@ -4,7 +4,25 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+
+    <!-- PayAlert Brand Lettermark "P" with Growth Ascent & Alert Spark -->
+    <!-- 1. The Foundation Pillar (Left Stem of P) -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M54,24c-14.36,0 -26,11.64 -26,26v16l-6,6v4h64v-4l-6,-6v-16c0,-14.36 -11.64,-26 -26,-26zM54,84c4.42,0 8,-3.58 8,-8h-16c0,4.42 3.58,8 8,8z" />
+        android:pathData="M25,33 C25,29.69 27.69,27 31,27 C34.31,27 37,29.69 37,33 L37,77 C37,80.31 34.31,83 31,83 C27.69,83 25,80.31 25,77 Z" />
+
+    <!-- 2. The Dynamic Growth Loop (Ascending curve) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M37,27 H60 C76,27 85,39 83,52 C81,64 70,72 53,72 C45,72 40,70 37,67 L37,55 C39,58 44,60 50,60 C62,60 70,54 71,48 C72,41 66,39 57,39 H37 Z" />
+
+    <!-- 3. The Idea Spark (Nested Alert Beacon at Heart) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M53,44.5 C55.49,44.5 57.5,46.51 57.5,49 C57.5,51.49 55.49,53.5 53,53.5 C50.51,53.5 48.5,51.49 48.5,49 C48.5,46.51 50.51,44.5 53,44.5 Z" />
+
+    <!-- 4. Ascending Growth Flare (Energy Surge) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M75,23.5 C76.93,23.5 78.5,25.07 78.5,27 C78.5,28.93 76.93,30.5 75,30.5 C73.07,30.5 71.5,28.93 71.5,27 C71.5,25.07 73.07,23.5 75,23.5 Z" />
 </vector>

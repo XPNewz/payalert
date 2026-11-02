@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.payalert.app.ui.components.PayAlertLogoIcon
 import com.payalert.app.ui.theme.CyanLaser
 import com.payalert.app.ui.theme.DarkBackground
 import com.payalert.app.ui.theme.EmeraldAccent
@@ -156,11 +157,9 @@ fun IntroScreen(
                         )
                         .border(1.5.dp, CyanLaser.copy(alpha = 0.6f), RoundedCornerShape(26.dp))
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.NotificationsActive,
-                        contentDescription = "PayAlert",
+                    PayAlertLogoIcon(
                         tint = Color.White,
-                        modifier = Modifier.size(44.dp)
+                        modifier = Modifier.size(52.dp)
                     )
                 }
             }

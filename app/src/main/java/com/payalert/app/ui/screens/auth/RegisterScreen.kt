@@ -1,5 +1,7 @@
 package com.payalert.app.ui.screens.auth
 
+import com.payalert.app.ui.components.PayAlertLogoBadge
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -92,20 +94,11 @@ fun RegisterScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(72.dp)
-                    .clip(CircleShape)
-                    .background(PrimaryButtonGradient)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.PersonAdd,
-                    contentDescription = "Register",
-                    tint = Color.White,
-                    modifier = Modifier.size(36.dp)
-                )
-            }
+            PayAlertLogoBadge(
+                size = 72.dp,
+                shape = CircleShape,
+                backgroundColor = NavyPrimary
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
 

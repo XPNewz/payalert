@@ -46,6 +46,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import com.payalert.app.ui.components.PayAlertLogoBadge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -152,20 +153,11 @@ fun GroupsScreen(
                 ) {
                     // Brand Logo + Title
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(NavyPrimary)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Group,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
+                        PayAlertLogoBadge(
+                            size = 36.dp,
+                            shape = RoundedCornerShape(10.dp),
+                            backgroundColor = NavyPrimary
+                        )
 
                         Spacer(modifier = Modifier.width(10.dp))
 

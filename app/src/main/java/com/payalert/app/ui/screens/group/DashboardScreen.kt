@@ -603,6 +603,7 @@ fun DashboardScreen(
                                             color = Color.White
                                         )
                                     }
+                                }
                             }
                         }
                     } else {
