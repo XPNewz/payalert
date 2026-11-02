@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,6 +39,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,7 +52,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,13 +71,13 @@ import com.payalert.app.data.repository.GroupRepository
 import com.payalert.app.ui.components.DashboardSkeletonLoading
 import com.payalert.app.ui.components.PrimaryButton
 import com.payalert.app.ui.components.PulsingDot
-import com.payalert.app.ui.components.SecondaryButton
 import com.payalert.app.ui.components.TimedLoadingScene
 import com.payalert.app.ui.components.payAlertTextFieldColors
 import com.payalert.app.ui.theme.CardBackground
 import com.payalert.app.ui.theme.CardBorder
 import com.payalert.app.ui.theme.CyanLaser
 import com.payalert.app.ui.theme.DarkBackground
+import com.payalert.app.ui.theme.DiscordBlue
 import com.payalert.app.ui.theme.EmeraldAccent
 import com.payalert.app.ui.theme.NavyPrimary
 import com.payalert.app.ui.theme.NavyPrimaryVariant
@@ -154,19 +155,15 @@ fun GroupsScreen(
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .size(34.dp)
+                                .size(36.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(NavyPrimary, NavyPrimaryVariant)
-                                    )
-                                )
+                                .background(NavyPrimary)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Group,
                                 contentDescription = null,
                                 tint = Color.White,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
 
@@ -176,7 +173,7 @@ fun GroupsScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = "PayAlert",
-                                    fontSize = 17.sp,
+                                    fontSize = 18.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = TextPrimary
                                 )
@@ -191,7 +188,7 @@ fun GroupsScreen(
                         }
                     }
 
-                    // Profile Action Button
+                    // Profile Action Button (Shown exclusively on home page)
                     IconButton(
                         onClick = onNavigateToProfile,
                         modifier = Modifier
@@ -231,105 +228,109 @@ fun GroupsScreen(
                 )
             } else {
                 LazyColumn(
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier.fillMaxSize()
+                    contentPadding = PaddingValues(top = 10.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(0.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .animateContentSize()
                 ) {
-                    // Hub Hero Summary Card
+                    // Header Card with Actions (Create & Join)
                     item {
-                        Card(
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = CardBackground),
-                            border = BorderStroke(1.dp, CardBorder),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(18.dp)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                        Text(
-                                            text = "All Groups",
-                                            fontSize = 20.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = TextPrimary
-                                        )
-                                        Text(
-                                            text = "Select a group to view payment requests and alerts",
-                                            fontSize = 12.sp,
-                                            color = TextMuted
-                                        )
+                        Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                            Card(
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = SurfaceMuted),
+                                border = BorderStroke(1.dp, CardBorder),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                            Text(
+                                                text = "All Groups",
+                                                fontSize = 19.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = TextPrimary
+                                            )
+                                            Text(
+                                                text = "Select a group to view payment requests and alerts",
+                                                fontSize = 12.sp,
+                                                color = TextMuted
+                                            )
+                                        }
+
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(NavyPrimary.copy(alpha = 0.12f))
+                                                .padding(horizontal = 9.dp, vertical = 5.dp)
+                                        ) {
+                                            Text(
+                                                text = "${userGroups!!.size} Active",
+                                                color = NavyPrimary,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
                                     }
 
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(NavyPrimary.copy(alpha = 0.15f))
-                                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                                    ) {
-                                        Text(
-                                            text = "${userGroups!!.size} Active",
-                                            color = CyanLaser,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
+                                    Spacer(modifier = Modifier.height(14.dp))
 
-                                Spacer(modifier = Modifier.height(16.dp))
-
-                                // Quick Action Buttons Row
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Button(
-                                        onClick = onCreateGroup,
-                                        shape = RoundedCornerShape(12.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = NavyPrimary),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(44.dp)
+                                    // Quick Action Buttons Row: "Create" & "Join Group" (No overflow)
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Add,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = "Create Group",
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White
-                                        )
-                                    }
+                                        Button(
+                                            onClick = onCreateGroup,
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = NavyPrimary),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(44.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Add,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = "Create",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White
+                                            )
+                                        }
 
-                                    Button(
-                                        onClick = onJoinGroup,
-                                        shape = RoundedCornerShape(12.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = SurfaceMuted),
-                                        border = BorderStroke(1.dp, CardBorder),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(44.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Key,
-                                            contentDescription = null,
-                                            tint = TextPrimary,
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = "Join Group",
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = TextPrimary
-                                        )
+                                        Button(
+                                            onClick = onJoinGroup,
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = CardBackground),
+                                            border = BorderStroke(1.dp, CardBorder),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(44.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Key,
+                                                contentDescription = null,
+                                                tint = TextPrimary,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = "Join Group",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = TextPrimary
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -339,51 +340,48 @@ fun GroupsScreen(
                     // Search Field if 3 or more groups
                     if ((userGroups?.size ?: 0) >= 3) {
                         item {
-                            OutlinedTextField(
-                                value = searchQuery,
-                                onValueChange = { searchQuery = it },
-                                placeholder = { Text("Search your groups...") },
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.Default.Search,
-                                        contentDescription = null,
-                                        tint = TextMuted
-                                    )
-                                },
-                                singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
-                                colors = payAlertTextFieldColors(),
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                            Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                                OutlinedTextField(
+                                    value = searchQuery,
+                                    onValueChange = { searchQuery = it },
+                                    placeholder = { Text("Search your groups...") },
+                                    leadingIcon = {
+                                        Icon(
+                                            Icons.Default.Search,
+                                            contentDescription = null,
+                                            tint = TextMuted
+                                        )
+                                    },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = payAlertTextFieldColors(),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
                         }
                     }
 
-                    // Section Title
+                    // Section Header
                     item {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 4.dp, vertical = 2.dp)
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
                         ) {
                             Text(
                                 text = "Joined Groups (${filteredGroups.size})",
-                                fontSize = 14.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = TextPrimary
-                            )
-                            Text(
-                                text = "Tap group to open",
-                                fontSize = 11.sp,
                                 color = TextMuted
                             )
                         }
                     }
 
-                    // Group Cards
+                    // WhatsApp Style Full-Width Edge-to-Edge Groups List
                     items(filteredGroups, key = { it.groupId }) { group ->
-                        GroupCardItem(
+                        WhatsAppGroupListItem(
                             group = group,
                             onSelect = { onSelectGroup(group.groupId) },
                             onCopyCode = { copyCode(group.groupId) }
@@ -395,42 +393,39 @@ fun GroupsScreen(
     }
 }
 
+/**
+ * WhatsApp-style group row: full width edge-to-edge with circular avatar,
+ * clean typography, ripple click, and indented divider.
+ */
 @Composable
-private fun GroupCardItem(
+private fun WhatsAppGroupListItem(
     group: Group,
     onSelect: () -> Unit,
     onCopyCode: () -> Unit
 ) {
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = CardBackground),
-        border = BorderStroke(1.dp, CardBorder),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onSelect() }
+            .animateContentSize()
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            // Group Avatar Icon
+            // Group Avatar (WhatsApp Style 50dp Circle with Theme Color)
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color(0xFF1E3A8A), Color(0xFF2563EB))
-                        )
-                    )
+                    .size(50.dp)
+                    .clip(CircleShape)
+                    .background(NavyPrimary)
             ) {
                 Text(
                     text = group.groupName.take(1).uppercase().ifBlank { "G" },
-                    fontSize = 18.sp,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
                 )
@@ -439,34 +434,21 @@ private fun GroupCardItem(
             Spacer(modifier = Modifier.width(14.dp))
 
             // Group Info
-            Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
-                Text(
-                    text = group.groupName,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.People,
-                        contentDescription = null,
-                        tint = TextMuted,
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Text(
-                        text = "${group.memberUids.size}",
-                        fontSize = 12.sp,
-                        color = TextMuted,
-                        maxLines = 1
+                        text = group.groupName,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
-
-                    Spacer(modifier = Modifier.width(8.dp))
 
                     // ID / Code Badge
                     Box(
@@ -481,7 +463,7 @@ private fun GroupCardItem(
                                 text = "ID: ${group.groupId.takeLast(6).uppercase()}",
                                 fontSize = 10.sp,
                                 fontFamily = FontFamily.Monospace,
-                                color = CyanLaser,
+                                color = NavyPrimary,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
                             )
@@ -495,35 +477,42 @@ private fun GroupCardItem(
                         }
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.height(4.dp))
 
-            // Enter Action Button
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(NavyPrimary.copy(alpha = 0.12f))
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
-            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "Enter",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = NavyPrimary
+                    Icon(
+                        imageVector = Icons.Default.People,
+                        contentDescription = null,
+                        tint = TextMuted,
+                        modifier = Modifier.size(13.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                        contentDescription = "Open Group",
-                        tint = NavyPrimary,
-                        modifier = Modifier.size(11.dp)
+                    Text(
+                        text = "${group.memberUids.size} members",
+                        fontSize = 13.sp,
+                        color = TextMuted,
+                        maxLines = 1
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.width(10.dp))
+
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                contentDescription = "Open",
+                tint = TextMuted.copy(alpha = 0.5f),
+                modifier = Modifier.size(13.dp)
+            )
         }
+
+        // WhatsApp-style indented horizontal divider
+        HorizontalDivider(
+            color = CardBorder.copy(alpha = 0.7f),
+            thickness = 0.6.dp,
+            modifier = Modifier.padding(start = 80.dp)
+        )
     }
 }
 
@@ -551,15 +540,15 @@ private fun NoGroupsEmptyView(
                 imageVector = Icons.Default.GroupAdd,
                 contentDescription = null,
                 tint = NavyPrimary,
-                modifier = Modifier.size(38.dp)
+                modifier = Modifier.size(36.dp)
             )
         }
 
         Spacer(modifier = Modifier.height(20.dp))
 
         Text(
-            text = "Welcome to PayAlert",
-            style = MaterialTheme.typography.headlineMedium,
+            text = "No Payment Groups Yet",
+            fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
             color = TextPrimary
         )
@@ -567,25 +556,45 @@ private fun NoGroupsEmptyView(
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = "To coordinate and receive real-time UPI payment alerts, create a group for your household or team, or join an existing group with an invitation pass code.",
-            fontSize = 13.sp,
+            text = "Create a group for your store, friends, or roommates, or join an existing group using a 6-digit code.",
+            fontSize = 14.sp,
             color = TextMuted,
             textAlign = TextAlign.Center,
-            lineHeight = 19.sp
+            lineHeight = 20.sp
         )
 
         Spacer(modifier = Modifier.height(28.dp))
 
         PrimaryButton(
-            text = "CREATE NEW GROUP",
+            text = "Create Group",
+            icon = { Icon(Icons.Default.Add, contentDescription = null, tint = Color.White) },
             onClick = onCreateGroup
         )
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        SecondaryButton(
-            text = "JOIN WITH PASS CODE",
-            onClick = onJoinGroup
-        )
+        Button(
+            onClick = onJoinGroup,
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = SurfaceMuted),
+            border = BorderStroke(1.dp, CardBorder),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Key,
+                contentDescription = null,
+                tint = TextPrimary,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "Join Group with Code",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = TextPrimary
+            )
+        }
     }
 }

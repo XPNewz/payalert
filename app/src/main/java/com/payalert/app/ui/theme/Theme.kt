@@ -2,7 +2,7 @@ package com.payalert.app.ui.theme
 
 import android.app.Activity
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
@@ -10,16 +10,17 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-private val ProfessionalDarkColorScheme = darkColorScheme(
-    primary = NavyPrimary,
+// 2-Color Philosophy: Discord Blue (#5865F2) Primary with Clean White (#FFFFFF) Background
+private val DiscordLightColorScheme = lightColorScheme(
+    primary = DiscordBlue,
     onPrimary = Color.White,
-    primaryContainer = SurfaceHighlight,
-    onPrimaryContainer = Color(0xFFBFDBFE),
+    primaryContainer = SurfaceMuted,
+    onPrimaryContainer = DiscordBlue,
     secondary = EmeraldAccent,
     onSecondary = Color.White,
-    tertiary = TealAccent,
-    background = DarkBackground,
-    surface = CardBackground,
+    tertiary = NavyPrimaryVariant,
+    background = DarkBackground, // Pure White
+    surface = CardBackground, // White
     surfaceVariant = SurfaceMuted,
     onBackground = TextPrimary,
     onSurface = TextPrimary,
@@ -29,23 +30,24 @@ private val ProfessionalDarkColorScheme = darkColorScheme(
 
 @Composable
 fun PayAlertTheme(
-    darkTheme: Boolean = true,
+    darkTheme: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-            window.statusBarColor = DarkBackground.toArgb()
-            window.navigationBarColor = DarkBackground.toArgb()
+            window.statusBarColor = Color.White.toArgb()
+            window.navigationBarColor = Color.White.toArgb()
             val insets = WindowCompat.getInsetsController(window, view)
-            insets.isAppearanceLightStatusBars = false
-            insets.isAppearanceLightNavigationBars = false
+            // Dark icons on white status/navigation bars
+            insets.isAppearanceLightStatusBars = true
+            insets.isAppearanceLightNavigationBars = true
         }
     }
 
     MaterialTheme(
-        colorScheme = ProfessionalDarkColorScheme,
+        colorScheme = DiscordLightColorScheme,
         typography = Typography,
         content = content
     )

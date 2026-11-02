@@ -288,23 +288,6 @@ fun DashboardScreen(
                             )
                         }
 
-                        Spacer(modifier = Modifier.width(8.dp))
-
-                        IconButton(
-                            onClick = onNavigateToProfile,
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(SurfaceMuted)
-                                .border(1.dp, CardBorder, CircleShape)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Person,
-                                contentDescription = "Profile",
-                                tint = TextPrimary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
                     }
                 }
             }
@@ -321,7 +304,7 @@ fun DashboardScreen(
                 },
                 text = {
                     Text(
-                        text = "Scan & Request",
+                        text = "Request",
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
@@ -620,7 +603,6 @@ fun DashboardScreen(
                                             color = Color.White
                                         )
                                     }
-                                }
                             }
                         }
                     } else {
