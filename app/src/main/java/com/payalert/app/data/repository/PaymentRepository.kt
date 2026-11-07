@@ -142,6 +142,30 @@ class PaymentRepository(
     suspend fun getUserRecentRequests(userUid: String): Result<List<PaymentRequest>> {
         return supabaseClient.getUserRecentRequests(userUid)
     }
+
+    /**
+     * Fetches all payment requests for the user (sent or received across all groups).
+     */
+    suspend fun getUserAllRequests(userUid: String): Result<List<PaymentRequest>> {
+        return supabaseClient.getUserAllRequests(userUid)
+    }
+
+    /**
+     * Real-time stream of all payment requests for the user across all groups.
+     */
+    fun getUserAllRequestsFlow(userUid: String): Flow<List<PaymentRequest>> = flow {
+        if (userUid.isBlank()) {
+            emit(emptyList())
+            return@flow
+        }
+        while (currentCoroutineContext().isActive) {
+            val res = supabaseClient.getUserAllRequests(userUid)
+            if (res.isSuccess) {
+                emit(res.getOrThrow())
+            }
+            delay(3000)
+        }
+    }
     /**
      * Deletes a payment request by its ID.
      */

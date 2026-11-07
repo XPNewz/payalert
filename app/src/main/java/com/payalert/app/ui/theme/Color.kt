@@ -17,8 +17,10 @@ val OceanBlueLight = Color(0xFFEEF4FF) // Soft Ocean Container
 val OceanBlueSurface = Color(0xFFF1F5FD) // Card Secondary Surface
 val OceanBlueBorder = Color(0xFFE2EDFC) // Subtle Ocean Border
 
+// Original Brand Logo Color
+val DiscordBlue = Color(0xFF5865F2) // The iconic Discord Blue for PayAlert logo mark
+
 // Aliases for backwards compatibility
-val DiscordBlue = OceanBlue
 val NavyPrimary = OceanBlue
 val NavyPrimaryVariant = OceanBlueDark
 val NavyDark = Color(0xFF093EAA)

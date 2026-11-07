@@ -31,18 +31,19 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.payalert.app.R
+import com.payalert.app.ui.theme.DiscordBlue
 import com.payalert.app.ui.theme.OceanBlue
 import com.payalert.app.ui.theme.OceanBlueDark
 import com.payalert.app.ui.theme.TextMuted
 import com.payalert.app.ui.theme.TextPrimary
 
 /**
- * PayAlert Official Brand Lettermark Icon in Ocean Blue
+ * PayAlert Official Brand Lettermark Icon in original Discord Blue (#5865F2)
  */
 @Composable
 fun PayAlertLogoIcon(
     modifier: Modifier = Modifier,
-    tint: Color = OceanBlue,
+    tint: Color = DiscordBlue,
     contentDescription: String? = "PayAlert"
 ) {
     Icon(
@@ -54,14 +55,14 @@ fun PayAlertLogoIcon(
 }
 
 /**
- * PayAlert Logo Badge: Styled container with theme gradient/fill and white lettermark.
+ * PayAlert Logo Badge: Styled container with brand Discord Blue (#5865F2) and white lettermark.
  */
 @Composable
 fun PayAlertLogoBadge(
     modifier: Modifier = Modifier,
     size: Dp = 40.dp,
     shape: Shape = RoundedCornerShape(12.dp),
-    backgroundColor: Color = OceanBlue,
+    backgroundColor: Color = DiscordBlue,
     iconTint: Color = Color.White,
     elevation: Dp = 0.dp
 ) {
@@ -96,16 +97,15 @@ fun PayAlertBrandHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Logo + PayAlert
+        // Logo + PayAlert (Brand lettermark directly positioned matching UI design)
         Row(
             verticalAlignment = Alignment.CenterVertically
         ) {
-            PayAlertLogoBadge(
-                size = 38.dp,
-                shape = RoundedCornerShape(12.dp),
-                backgroundColor = OceanBlue
+            PayAlertLogoIcon(
+                tint = DiscordBlue,
+                modifier = Modifier.size(36.dp)
             )
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "Pay",
@@ -118,7 +118,7 @@ fun PayAlertBrandHeader(
                     text = "Alert",
                     fontSize = 22.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = OceanBlue,
+                    color = DiscordBlue,
                     letterSpacing = (-0.5).sp
                 )
             }
@@ -160,7 +160,7 @@ fun PayAlertBrandLockup(
         PayAlertLogoBadge(
             size = badgeSize,
             shape = RoundedCornerShape(10.dp),
-            backgroundColor = OceanBlue
+            backgroundColor = DiscordBlue
         )
         Spacer(modifier = Modifier.width(10.dp))
         Column {
@@ -174,7 +174,7 @@ fun PayAlertBrandLockup(
             )
             if (showSubtitle) {
                 Text(
-                    text = "Split bills • Instant alert",
+                    text = "Fast • Secure • Easy",
                     fontSize = 11.sp,
                     color = TextMuted,
                     fontWeight = FontWeight.Medium

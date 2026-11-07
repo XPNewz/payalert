@@ -32,6 +32,8 @@ import com.payalert.app.ui.screens.group.GroupsScreen
 import com.payalert.app.ui.screens.group.JoinGroupScreen
 import com.payalert.app.ui.screens.history.RequestDetailScreen
 import com.payalert.app.ui.screens.home.HomeScreen
+import com.payalert.app.ui.screens.request.RequestsScreen
+import com.payalert.app.ui.screens.history.PaymentHistoryScreen
 import com.payalert.app.ui.screens.intro.IntroScreen
 import com.payalert.app.ui.screens.payer.PayerPaymentScreen
 import com.payalert.app.ui.screens.proof.ProofDetailScreen
@@ -151,11 +153,49 @@ fun PayAlertNavHost(
                         navController.navigate(Screen.Groups.route)
                     }
                 },
+                onNavigateToRequests = { navController.navigate(Screen.Requests.route) },
                 onNavigateToGroups = { navController.navigate(Screen.Groups.route) },
+                onNavigateToHistory = { navController.navigate(Screen.History.route) },
                 onNavigateToProfile = { navController.navigate(Screen.Profile.route) },
-                onNavigateToPendingRequests = { navController.navigate(Screen.Groups.route) },
                 onNavigateToRequestDetail = { requestId -> navController.navigate(Screen.RequestDetail.createRoute(requestId)) },
                 onNavigateToPayerPayment = { requestId -> navController.navigate(Screen.PayerPayment.createRoute(requestId)) }
+            )
+        }
+
+        // --- REQUESTS HUB (All requests sent or received across all groups) ---
+        composable(Screen.Requests.route) {
+            RequestsScreen(
+                authRepository = authRepository,
+                paymentRepository = paymentRepository,
+                onNavigateToHome = {
+                    navController.navigate(Screen.Home.route) {
+                        popUpTo(Screen.Home.route) { inclusive = true }
+                    }
+                },
+                onNavigateToGroups = { navController.navigate(Screen.Groups.route) },
+                onNavigateToHistory = { navController.navigate(Screen.History.route) },
+                onNavigateToProfile = { navController.navigate(Screen.Profile.route) },
+                onNavigateToPayerPayment = { reqId -> navController.navigate(Screen.PayerPayment.createRoute(reqId)) },
+                onNavigateToUploadProof = { reqId -> navController.navigate(Screen.UploadProof.createRoute(reqId)) },
+                onNavigateToRequestDetail = { reqId -> navController.navigate(Screen.RequestDetail.createRoute(reqId)) },
+                onNavigateToProofDetail = { reqId -> navController.navigate(Screen.ProofDetail.createRoute(reqId)) }
+            )
+        }
+
+        // --- PAYMENT HISTORY (All completed payments across all groups) ---
+        composable(Screen.History.route) {
+            PaymentHistoryScreen(
+                authRepository = authRepository,
+                paymentRepository = paymentRepository,
+                onNavigateToHome = {
+                    navController.navigate(Screen.Home.route) {
+                        popUpTo(Screen.Home.route) { inclusive = true }
+                    }
+                },
+                onNavigateToRequests = { navController.navigate(Screen.Requests.route) },
+                onNavigateToGroups = { navController.navigate(Screen.Groups.route) },
+                onNavigateToProfile = { navController.navigate(Screen.Profile.route) },
+                onNavigateToRequestDetail = { reqId -> navController.navigate(Screen.RequestDetail.createRoute(reqId)) }
             )
         }
 
@@ -170,7 +210,14 @@ fun PayAlertNavHost(
                 },
                 onCreateGroup = { navController.navigate(Screen.CreateGroup.route) },
                 onJoinGroup = { navController.navigate(Screen.JoinGroup.route) },
-                onNavigateToProfile = { navController.navigate(Screen.Profile.route) }
+                onNavigateToProfile = { navController.navigate(Screen.Profile.route) },
+                onNavigateToHome = {
+                    navController.navigate(Screen.Home.route) {
+                        popUpTo(Screen.Home.route) { inclusive = true }
+                    }
+                },
+                onNavigateToRequests = { navController.navigate(Screen.Requests.route) },
+                onNavigateToHistory = { navController.navigate(Screen.History.route) }
             )
         }
 

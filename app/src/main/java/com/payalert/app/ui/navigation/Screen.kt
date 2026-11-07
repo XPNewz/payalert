@@ -9,7 +9,9 @@ sealed class Screen(val route: String) {
     object NotificationSettings : Screen("notification_settings")
 
     object Home : Screen("home")
+    object Requests : Screen("requests")
     object Groups : Screen("groups")
+    object History : Screen("history")
     object Dashboard : Screen("dashboard/{groupId}") {
         fun createRoute(groupId: String) = "dashboard/$groupId"
     }

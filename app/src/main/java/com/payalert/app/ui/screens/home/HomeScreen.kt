@@ -92,9 +92,10 @@ fun HomeScreen(
     paymentRepository: PaymentRepository,
     onNavigateToCreateRequest: (groupId: String) -> Unit,
     onNavigateToScanQr: (groupId: String) -> Unit,
+    onNavigateToRequests: () -> Unit,
     onNavigateToGroups: () -> Unit,
+    onNavigateToHistory: () -> Unit,
     onNavigateToProfile: () -> Unit,
-    onNavigateToPendingRequests: () -> Unit,
     onNavigateToRequestDetail: (requestId: String) -> Unit,
     onNavigateToPayerPayment: (requestId: String) -> Unit
 ) {
@@ -143,9 +144,9 @@ fun HomeScreen(
                     selectedNavTab = tab
                     when (tab) {
                         0 -> { /* Already on Home */ }
-                        1 -> onNavigateToPendingRequests()
+                        1 -> onNavigateToRequests()
                         2 -> onNavigateToGroups()
-                        3 -> onNavigateToGroups() // History tab views group transactions
+                        3 -> onNavigateToHistory()
                         4 -> onNavigateToProfile()
                     }
                 }
@@ -360,7 +361,7 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp)
-                        .clickable { onNavigateToPendingRequests() }
+                        .clickable { onNavigateToRequests() }
                 ) {
                     Row(
                         modifier = Modifier
@@ -471,7 +472,7 @@ fun HomeScreen(
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .clickable { onNavigateToGroups() }
+                            .clickable { onNavigateToHistory() }
                             .padding(vertical = 4.dp, horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -519,7 +520,7 @@ fun HomeScreen(
                         subtitle = "Requested ₹250 for \"Food\"",
                         isPending = true,
                         time = "2m ago",
-                        onClick = { onNavigateToPendingRequests() }
+                        onClick = { onNavigateToRequests() }
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                 }
@@ -533,7 +534,7 @@ fun HomeScreen(
                         subtitle = "₹500 • Paid Successfully",
                         isPending = false,
                         time = "1h ago",
-                        onClick = { onNavigateToGroups() }
+                        onClick = { onNavigateToHistory() }
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                 }
@@ -546,7 +547,7 @@ fun HomeScreen(
                         subtitle = "₹1200 • Completed",
                         isPending = false,
                         time = "3h ago",
-                        onClick = { onNavigateToGroups() }
+                        onClick = { onNavigateToHistory() }
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                 }

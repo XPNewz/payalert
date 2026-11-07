@@ -649,6 +649,28 @@ class SupabaseDatabaseClient(
         }
     }
 
+    suspend fun getUserAllRequests(uid: String): Result<List<PaymentRequest>> = withContext(Dispatchers.IO) {
+        if (uid.isBlank()) return@withContext Result.success(emptyList())
+        try {
+            val request = newRequestBuilder("payment_requests?or=(selected_payer_uid.eq.$uid,requester_uid.eq.$uid)&order=created_at.desc&limit=100")
+                .get()
+                .build()
+
+            val response = client.newCall(request).execute()
+            val body = response.body?.string() ?: "[]"
+            val array = JSONArray(body)
+            val list = mutableListOf<PaymentRequest>()
+
+            for (i in 0 until array.length()) {
+                val obj = array.getJSONObject(i)
+                list.add(parsePaymentRequestJson(obj))
+            }
+            Result.success(list)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun updatePaymentRequestStatus(
         requestId: String,
         status: String,

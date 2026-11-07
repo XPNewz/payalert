@@ -47,6 +47,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import com.payalert.app.ui.components.PayAlertLogoBadge
+import com.payalert.app.ui.screens.home.PayAlertBottomNavigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -97,7 +98,10 @@ fun GroupsScreen(
     onSelectGroup: (String) -> Unit,
     onCreateGroup: () -> Unit,
     onJoinGroup: () -> Unit,
-    onNavigateToProfile: () -> Unit
+    onNavigateToProfile: () -> Unit,
+    onNavigateToHome: () -> Unit = {},
+    onNavigateToRequests: () -> Unit = {},
+    onNavigateToHistory: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val currentUser by authRepository.authStateFlow.collectAsState(initial = authRepository.currentUser)
@@ -156,7 +160,7 @@ fun GroupsScreen(
                         PayAlertLogoBadge(
                             size = 36.dp,
                             shape = RoundedCornerShape(10.dp),
-                            backgroundColor = NavyPrimary
+                            backgroundColor = DiscordBlue
                         )
 
                         Spacer(modifier = Modifier.width(10.dp))
@@ -198,6 +202,20 @@ fun GroupsScreen(
                     }
                 }
             }
+        },
+        bottomBar = {
+            PayAlertBottomNavigation(
+                selectedTab = 2,
+                onTabSelected = { tab ->
+                    when (tab) {
+                        0 -> onNavigateToHome()
+                        1 -> onNavigateToRequests()
+                        2 -> { /* Already on Groups */ }
+                        3 -> onNavigateToHistory()
+                        4 -> onNavigateToProfile()
+                    }
+                }
+            )
         }
     ) { paddingValues ->
         Box(
