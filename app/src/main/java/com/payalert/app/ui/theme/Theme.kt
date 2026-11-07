@@ -10,18 +10,18 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-// 2-Color Philosophy: Discord Blue (#5865F2) Primary with Clean White (#FFFFFF) Background
-private val DiscordLightColorScheme = lightColorScheme(
-    primary = DiscordBlue,
+// Ocean Blue (#1E6BFB) Primary with Clean White (#FFFFFF) & Soft Blue Ice Canvas
+private val OceanLightColorScheme = lightColorScheme(
+    primary = OceanBlue,
     onPrimary = Color.White,
-    primaryContainer = SurfaceMuted,
-    onPrimaryContainer = DiscordBlue,
+    primaryContainer = OceanBlueLight,
+    onPrimaryContainer = OceanBlue,
     secondary = EmeraldAccent,
     onSecondary = Color.White,
-    tertiary = NavyPrimaryVariant,
+    tertiary = OceanBlueDark,
     background = DarkBackground, // Pure White
     surface = CardBackground, // White
-    surfaceVariant = SurfaceMuted,
+    surfaceVariant = OceanBlueSurface,
     onBackground = TextPrimary,
     onSurface = TextPrimary,
     onSurfaceVariant = TextSecondary,
@@ -47,7 +47,7 @@ fun PayAlertTheme(
     }
 
     MaterialTheme(
-        colorScheme = DiscordLightColorScheme,
+        colorScheme = OceanLightColorScheme,
         typography = Typography,
         content = content
     )

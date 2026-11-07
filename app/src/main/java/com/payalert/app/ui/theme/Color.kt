@@ -4,48 +4,57 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 // ==========================================
-// 2-COLOR PHILOSOPHY PALETTE
-// Primary Theme: Discord Blue (#5865F2)
-// Background: Crisp Clean White (#FFFFFF)
+// OCEAN BLUE THEME PALETTE
+// Primary Brand Color: Ocean Blue (#1E6BFB / #1668F6)
+// Deep Ocean: (#0B57D0 / #0C52DF)
+// Background: Clean White (#FFFFFF) & Soft Tint (#F8FAFD)
 // ==========================================
 
-// Core Brand Theme - Discord Blue
-val DiscordBlue = Color(0xFF5865F2) // Discord Blurple
-val NavyPrimary = DiscordBlue // Primary Theme Color
-val NavyPrimaryVariant = Color(0xFF4752C4) // Deep Blurple
-val NavyDark = Color(0xFF3C45A5) // Obsidian Blurple
-val EmeraldAccent = Color(0xFF23A55A) // Discord Green Accent
-val TealAccent = Color(0xFF23A55A)
-val CyanLaser = DiscordBlue // Unified Theme Color
+// Core Brand Theme - Ocean Blue
+val OceanBlue = Color(0xFF1E6BFB) // Vibrant Ocean Blue
+val OceanBlueDark = Color(0xFF0C52DF) // Deep Ocean
+val OceanBlueLight = Color(0xFFEEF4FF) // Soft Ocean Container
+val OceanBlueSurface = Color(0xFFF1F5FD) // Card Secondary Surface
+val OceanBlueBorder = Color(0xFFE2EDFC) // Subtle Ocean Border
 
-// Backgrounds & Surfaces (White Canvas Philosophy)
+// Aliases for backwards compatibility
+val DiscordBlue = OceanBlue
+val NavyPrimary = OceanBlue
+val NavyPrimaryVariant = OceanBlueDark
+val NavyDark = Color(0xFF093EAA)
+val EmeraldAccent = Color(0xFF16A34A) // Crisp Green Accent
+val TealAccent = Color(0xFF0EA5E9) // Sky Blue
+val CyanLaser = OceanBlue
+
+// Backgrounds & Surfaces (White Canvas & Soft Ocean Tints)
 val DarkBackground = Color(0xFFFFFFFF) // Pure White Background
 val SlateBackground = DarkBackground
 val CardBackground = Color(0xFFFFFFFF) // Clean White Surface
-val CardBorder = Color(0xFFE3E5E8) // Minimal, subtle border
-val BorderLight = Color(0xFFE3E5E8)
-val SurfaceMuted = Color(0xFFF2F3F5) // Discord-style light neutral container
-val SurfaceHighlight = Color(0xFFEBEDEF) // Soft pressed / hover state
+val CardBorder = Color(0xFFE8EEF8) // Minimal subtle border
+val BorderLight = Color(0xFFE8EEF8)
+val SurfaceMuted = Color(0xFFF6F8FC) // Soft light neutral container
+val SurfaceHighlight = Color(0xFFEEF4FF) // Soft pressed / hover state
 
 // Shimmer & Skeleton Animation Colors for Light Canvas
-val ShimmerBase = Color(0xFFF2F3F5)
-val ShimmerHighlight = Color(0xFFE3E5E8)
+val ShimmerBase = Color(0xFFF0F4FC)
+val ShimmerHighlight = Color(0xFFE2EDFC)
 
 // High-Contrast Typography Hierarchy on White
-val TextPrimary = Color(0xFF1E1F22) // Discord Dark Slate (Near Black)
-val TextSecondary = Color(0xFF4E5058) // Clean muted charcoal
-val TextMuted = Color(0xFF747F8D) // Subtle metadata & timestamps
-val TextPlaceholder = Color(0xFF949BA4) // Input field placeholders
+val TextPrimary = Color(0xFF0F172A) // Slate 900 (Near Black)
+val TextSecondary = Color(0xFF475569) // Slate 600
+val TextMuted = Color(0xFF64748B) // Slate 500
+val TextPlaceholder = Color(0xFF94A3B8) // Slate 400
 
 // Gradients
 val PrimaryButtonGradient = Brush.horizontalGradient(
-    colors = listOf(Color(0xFF5865F2), Color(0xFF4752C4))
+    colors = listOf(Color(0xFF1E6BFB), Color(0xFF0C55E8))
 )
+val OceanGradient = PrimaryButtonGradient
 val EmeraldGradient = Brush.horizontalGradient(
-    colors = listOf(Color(0xFF23A55A), Color(0xFF2ECC71))
+    colors = listOf(Color(0xFF16A34A), Color(0xFF22C55E))
 )
 val HeroCardGradient = Brush.verticalGradient(
-    colors = listOf(Color(0xFFFFFFFF), Color(0xFFF8F9FA))
+    colors = listOf(Color(0xFFEAF1FE), Color(0xFFFFFFFF))
 )
 val TopBarHeroGradient = Brush.verticalGradient(
     colors = listOf(Color(0xFFFFFFFF), Color(0xFFFFFFFF))
@@ -53,26 +62,26 @@ val TopBarHeroGradient = Brush.verticalGradient(
 
 // Quick Action Icon Gradients
 val ActionScanGradient = Brush.linearGradient(
-    listOf(DiscordBlue, Color(0xFF4752C4))
+    listOf(OceanBlue, Color(0xFF0C52DF))
 )
 val ActionUpiGradient = Brush.linearGradient(
-    listOf(Color(0xFF23A55A), Color(0xFF2ECC71))
+    listOf(Color(0xFF16A34A), Color(0xFF22C55E))
 )
 val ActionInviteGradient = Brush.linearGradient(
-    listOf(DiscordBlue, Color(0xFF7983F5))
+    listOf(OceanBlue, Color(0xFF60A5FA))
 )
 val ActionMembersGradient = Brush.linearGradient(
-    listOf(Color(0xFFF0B232), Color(0xFFFEE75C))
+    listOf(Color(0xFFF59E0B), Color(0xFFFBBF24))
 )
 
 // Payment State Visual Indicators (Harmonious Light Theme Badges)
-val StatusPendingColor = Color(0xFFD97706) // Amber
-val StatusPendingBg = Color(0xFFFEF3C7)
+val StatusPendingColor = OceanBlue // Blue Pending
+val StatusPendingBg = Color(0xFFEBF2FE)
 
-val StatusApprovedColor = DiscordBlue // Discord Blue
-val StatusApprovedBg = Color(0xFFEEF0FE)
+val StatusApprovedColor = OceanBlue
+val StatusApprovedBg = Color(0xFFEBF2FE)
 
-val StatusProofSubmittedColor = Color(0xFF4F46E5) // Indigo
+val StatusProofSubmittedColor = Color(0xFF4F46E5)
 val StatusProofSubmittedBg = Color(0xFFE0E7FF)
 
 val StatusVerifiedPaidColor = Color(0xFF16A34A) // Green
@@ -89,6 +98,6 @@ val StatusExpiredBg = Color(0xFFF1F5F9)
 
 // Standard Surface Tokens
 val DarkSurface = Color(0xFFFFFFFF)
-val DarkTextPrimary = Color(0xFF1E1F22)
-val DarkTextSecondary = Color(0xFF4E5058)
-val DarkBorder = Color(0xFFE3E5E8)
+val DarkTextPrimary = Color(0xFF0F172A)
+val DarkTextSecondary = Color(0xFF475569)
+val DarkBorder = Color(0xFFE8EEF8)

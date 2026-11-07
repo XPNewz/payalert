@@ -135,6 +135,13 @@ class PaymentRepository(
     suspend fun getPendingRequestsForPayer(payerUid: String): Result<List<PaymentRequest>> {
         return supabaseClient.getPendingRequestsForPayer(payerUid)
     }
+
+    /**
+     * Fetches recent payment requests for the user (as requester or payer).
+     */
+    suspend fun getUserRecentRequests(userUid: String): Result<List<PaymentRequest>> {
+        return supabaseClient.getUserRecentRequests(userUid)
+    }
     /**
      * Deletes a payment request by its ID.
      */

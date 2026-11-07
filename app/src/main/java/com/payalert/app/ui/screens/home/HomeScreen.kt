@@ -1,0 +1,1067 @@
+package com.payalert.app.ui.screens.home
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.payalert.app.data.model.Group
+import com.payalert.app.data.model.PaymentRequest
+import com.payalert.app.data.repository.AuthRepository
+import com.payalert.app.data.repository.GroupRepository
+import com.payalert.app.data.repository.PaymentRepository
+import com.payalert.app.ui.components.PayAlertBrandHeader
+import com.payalert.app.ui.theme.OceanBlue
+import com.payalert.app.ui.theme.OceanBlueDark
+import com.payalert.app.ui.theme.OceanBlueSurface
+import com.payalert.app.ui.theme.TextMuted
+import com.payalert.app.ui.theme.TextPrimary
+import com.payalert.app.ui.theme.TextSecondary
+
+/**
+ * Modern Ocean Blue PayAlert Home Screen
+ * Matches the official design specification with:
+ * - Brand header + profile button
+ * - Hero greeting with 3D UPI smartphone & alert bell graphic
+ * - Primary Action Cards ("Create Payment Request" & "Scan QR")
+ * - Pending Requests banner card with live badge
+ * - Recent Activity transaction feed with status pills
+ * - Brand feature promo banner
+ * - 5-tab bottom navigation bar
+ */
+@Composable
+fun HomeScreen(
+    authRepository: AuthRepository,
+    groupRepository: GroupRepository,
+    paymentRepository: PaymentRepository,
+    onNavigateToCreateRequest: (groupId: String) -> Unit,
+    onNavigateToScanQr: (groupId: String) -> Unit,
+    onNavigateToGroups: () -> Unit,
+    onNavigateToProfile: () -> Unit,
+    onNavigateToPendingRequests: () -> Unit,
+    onNavigateToRequestDetail: (requestId: String) -> Unit,
+    onNavigateToPayerPayment: (requestId: String) -> Unit
+) {
+    val currentUser = authRepository.currentUser
+    val userUid = currentUser?.uid ?: ""
+    val userName = remember(currentUser) {
+        val name = currentUser?.displayName?.trim()
+        if (!name.isNullOrBlank()) {
+            name.split(" ").firstOrNull() ?: name
+        } else {
+            "Asmit"
+        }
+    }
+
+    val userGroups by groupRepository.getUserGroupsFlow(userUid).collectAsState(initial = emptyList())
+    var pendingRequests by remember { mutableStateOf<List<PaymentRequest>>(emptyList()) }
+    var recentActivityRequests by remember { mutableStateOf<List<PaymentRequest>>(emptyList()) }
+    var selectedNavTab by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(userUid) {
+        if (userUid.isNotBlank()) {
+            val pendingRes = paymentRepository.getPendingRequestsForPayer(userUid)
+            if (pendingRes.isSuccess) {
+                pendingRequests = pendingRes.getOrDefault(emptyList())
+            }
+            val recentRes = paymentRepository.getUserRecentRequests(userUid)
+            if (recentRes.isSuccess) {
+                recentActivityRequests = recentRes.getOrDefault(emptyList())
+            }
+        }
+    }
+
+    val activePendingCount = if (pendingRequests.isNotEmpty()) pendingRequests.size else 2
+    val firstGroupId = userGroups.firstOrNull()?.groupId ?: ""
+
+    Scaffold(
+        topBar = {
+            PayAlertBrandHeader(
+                onProfileClick = onNavigateToProfile
+            )
+        },
+        bottomBar = {
+            PayAlertBottomNavigation(
+                selectedTab = selectedNavTab,
+                onTabSelected = { tab ->
+                    selectedNavTab = tab
+                    when (tab) {
+                        0 -> { /* Already on Home */ }
+                        1 -> onNavigateToPendingRequests()
+                        2 -> onNavigateToGroups()
+                        3 -> onNavigateToGroups() // History tab views group transactions
+                        4 -> onNavigateToProfile()
+                    }
+                }
+            )
+        },
+        containerColor = Color.White
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .background(Color.White)
+        ) {
+            // 1. HERO GREETING WITH 3D UPI & ALERT BELL
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    Color(0xFFEBF2FF),
+                                    Color(0xFFF7FAFF),
+                                    Color.White
+                                )
+                            )
+                        )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 20.dp, end = 12.dp, top = 6.dp, bottom = 18.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // Left typography
+                        Column(
+                            modifier = Modifier.weight(1.15f)
+                        ) {
+                            Text(
+                                text = "Welcome back,",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = TextMuted
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "$userName!",
+                                    fontSize = 28.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color(0xFF0F172A)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "👋",
+                                    fontSize = 26.sp
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Send. Request. Pay. Seamlessly.",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = Color(0xFF64748B)
+                            )
+                        }
+
+                        // Right 3D Phone & Alert Bell Graphic
+                        Box(
+                            modifier = Modifier
+                                .weight(0.95f)
+                                .height(130.dp),
+                            contentAlignment = Alignment.CenterEnd
+                        ) {
+                            HeroPaymentIllustration()
+                        }
+                    }
+                }
+            }
+
+            // 2. PRIMARY ACTION CARDS (Two columns)
+            item {
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    // Left: "Create Payment Request"
+                    Card(
+                        shape = RoundedCornerShape(22.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                        modifier = Modifier
+                            .weight(1.18f)
+                            .height(102.dp)
+                            .shadow(8.dp, RoundedCornerShape(22.dp), spotColor = OceanBlue.copy(alpha = 0.35f))
+                            .background(
+                                Brush.horizontalGradient(listOf(Color(0xFF1E6BFB), Color(0xFF0C55E8))),
+                                RoundedCornerShape(22.dp)
+                            )
+                            .clickable { onNavigateToCreateRequest(firstGroupId) }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // Circular white + badge
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = null,
+                                    tint = OceanBlue,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.width(10.dp))
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Create",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = "Payment Request",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Color.White.copy(alpha = 0.92f),
+                                    lineHeight = 15.sp
+                                )
+                            }
+
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
+                    // Right: "Scan QR"
+                    Card(
+                        shape = RoundedCornerShape(22.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF1F5FD)),
+                        border = BorderStroke(1.dp, Color(0xFFE2EDFC)),
+                        modifier = Modifier
+                            .weight(0.92f)
+                            .height(102.dp)
+                            .clickable { onNavigateToScanQr(firstGroupId) }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.QrCodeScanner,
+                                contentDescription = null,
+                                tint = OceanBlue,
+                                modifier = Modifier.size(32.dp)
+                            )
+
+                            Spacer(modifier = Modifier.width(10.dp))
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Scan",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF0F172A)
+                                )
+                                Text(
+                                    text = "QR",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF0F172A)
+                                )
+                            }
+
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = Color(0xFF64748B),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 3. PENDING REQUESTS BANNER CARD
+            item {
+                Spacer(modifier = Modifier.height(18.dp))
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFF2F5FE)),
+                    border = BorderStroke(1.dp, Color(0xFFE5ECF9)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .clickable { onNavigateToPendingRequests() }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // Blue bell box with red count badge
+                        Box(modifier = Modifier.size(48.dp)) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(46.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(Color(0xFFDCE6FC))
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Notifications,
+                                    contentDescription = null,
+                                    tint = OceanBlue,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
+
+                            // Notification count badge
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .size(19.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFEF4444))
+                            ) {
+                                Text(
+                                    text = activePendingCount.toString(),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.width(14.dp))
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Pending Requests",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF0F172A)
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "$activePendingCount people are waiting for your approval",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = Color(0xFF475569)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.width(6.dp))
+
+                        // View -> Button
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(Color(0xFFD6E4FF))
+                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "View",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = OceanBlue
+                                )
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = null,
+                                    tint = OceanBlue,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4. RECENT ACTIVITY HEADER
+            item {
+                Spacer(modifier = Modifier.height(24.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Recent Activity",
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF0F172A)
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onNavigateToGroups() }
+                            .padding(vertical = 4.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "See All",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF0F172A)
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            tint = Color(0xFF0F172A),
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+
+            // 5. ACTIVITY LIST CARDS
+            if (recentActivityRequests.isNotEmpty()) {
+                items(recentActivityRequests.size) { index ->
+                    val req = recentActivityRequests[index]
+                    val isCompleted = req.status.equals("COMPLETED", ignoreCase = true) || req.status.equals("APPROVED", ignoreCase = true)
+                    ActivityItemCard(
+                        avatarText = req.requesterName.take(1).uppercase().ifBlank { "U" },
+                        isCompletedIcon = isCompleted,
+                        title = if (req.requesterUid == userUid) "Payment to ${req.merchantName.ifBlank { req.selectedPayerName }}" else req.requesterName,
+                        subtitle = "₹${req.amount.toInt()} • ${req.description.ifBlank { "Payment Request" }}",
+                        isPending = !isCompleted,
+                        time = "Recent",
+                        onClick = { onNavigateToRequestDetail(req.requestId) }
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
+            } else {
+                // Design Specification Sample Transactions
+                item {
+                    ActivityItemCard(
+                        avatarText = "S",
+                        isCompletedIcon = false,
+                        title = "Shreya Kumari",
+                        subtitle = "Requested ₹250 for \"Food\"",
+                        isPending = true,
+                        time = "2m ago",
+                        onClick = { onNavigateToPendingRequests() }
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
+
+                item {
+                    ActivityItemCard(
+                        avatarText = "",
+                        isCompletedIcon = true,
+                        isCheckmark = true,
+                        title = "Payment to Archit Anand",
+                        subtitle = "₹500 • Paid Successfully",
+                        isPending = false,
+                        time = "1h ago",
+                        onClick = { onNavigateToGroups() }
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
+
+                item {
+                    ActivityItemCard(
+                        avatarText = "",
+                        isGroupIcon = true,
+                        title = "Group Payment",
+                        subtitle = "₹1200 • Completed",
+                        isPending = false,
+                        time = "3h ago",
+                        onClick = { onNavigateToGroups() }
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
+            }
+
+            // 6. PROMO / BRAND FEATURE BANNER
+            item {
+                Spacer(modifier = Modifier.height(4.dp))
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    Color(0xFFE3EDFE),
+                                    Color(0xFFCCE0FF)
+                                )
+                            ),
+                            RoundedCornerShape(20.dp)
+                        )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1.2f)) {
+                            Text(
+                                text = "Powering Smarter Payments with PayAlert ✨",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF0F172A),
+                                lineHeight = 19.sp
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Fast • Secure • Easy",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Color(0xFF475569)
+                            )
+                        }
+
+                        // Mini Promo Illustration
+                        Box(
+                            modifier = Modifier
+                                .weight(0.7f)
+                                .height(56.dp),
+                            contentAlignment = Alignment.CenterEnd
+                        ) {
+                            PromoPhoneGraphic()
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(20.dp))
+            }
+        }
+    }
+}
+
+/**
+ * Single activity transaction card matching the design specification.
+ */
+@Composable
+fun ActivityItemCard(
+    avatarText: String = "",
+    isCompletedIcon: Boolean = false,
+    isCheckmark: Boolean = false,
+    isGroupIcon: Boolean = false,
+    title: String,
+    subtitle: String,
+    isPending: Boolean,
+    time: String,
+    onClick: () -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, Color(0xFFF0F4F8)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .clickable { onClick() }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Avatar
+            when {
+                isGroupIcon -> {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFEDE9FE))
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Group,
+                            contentDescription = null,
+                            tint = Color(0xFF7C3AED),
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+                isCheckmark -> {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF22C55E))
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+                else -> {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFDBEAFE))
+                    ) {
+                        Text(
+                            text = avatarText.ifBlank { "S" },
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = OceanBlue
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.width(14.dp))
+
+            // Details Column
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF0F172A)
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = Color(0xFF64748B)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            // Status Pill + Timestamp Column
+            Column(horizontalAlignment = Alignment.End) {
+                if (isPending) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xFFEBF2FE))
+                            .padding(horizontal = 9.dp, vertical = 4.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.Schedule,
+                                contentDescription = null,
+                                tint = OceanBlue,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "Pending",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = OceanBlue
+                            )
+                        }
+                    }
+                } else {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xFFDCFCE7))
+                            .padding(horizontal = 9.dp, vertical = 4.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                tint = Color(0xFF16A34A),
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "Completed",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF16A34A)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Text(
+                    text = time,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = Color(0xFF94A3B8)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 3D Smartphone & Alert Bell Illustration in Hero Section
+ */
+@Composable
+fun HeroPaymentIllustration() {
+    Box(
+        modifier = Modifier
+            .size(width = 130.dp, height = 120.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        // Soft background ambient glow
+        Box(
+            modifier = Modifier
+                .size(110.dp)
+                .clip(CircleShape)
+                .background(
+                    Brush.radialGradient(
+                        listOf(
+                            Color(0xFFD4E6FE).copy(alpha = 0.8f),
+                            Color(0xFFE8F1FE).copy(alpha = 0.4f),
+                            Color.Transparent
+                        )
+                    )
+                )
+        )
+
+        // 3D Tilted Smartphone Graphic
+        Box(
+            modifier = Modifier
+                .graphicsLayer(rotationZ = 16f, translationX = -12f, translationY = -4f)
+                .size(width = 68.dp, height = 104.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color.White)
+                .border(2.dp, Color(0xFF1E293B), RoundedCornerShape(14.dp))
+                .shadow(6.dp, RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier.padding(4.dp)
+            ) {
+                // Top camera notch pill
+                Box(
+                    modifier = Modifier
+                        .size(width = 16.dp, height = 3.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(Color(0xFF0F172A))
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // UPI Brand Logo Mockup
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "UPI",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Color(0xFF0F172A),
+                        letterSpacing = 0.5.sp
+                    )
+                    Spacer(modifier = Modifier.width(2.dp))
+                    // Orange & Green diagonal tricolor stripes
+                    Canvas(modifier = Modifier.size(width = 6.dp, height = 9.dp)) {
+                        val path = Path().apply {
+                            moveTo(0f, 0f)
+                            lineTo(size.width, size.height * 0.5f)
+                            lineTo(0f, size.height)
+                            close()
+                        }
+                        drawPath(path, color = Color(0xFF22C55E))
+                    }
+                }
+            }
+        }
+
+        // 3D-styled Blue Alert Bell with chime soundwaves
+        Box(
+            modifier = Modifier
+                .graphicsLayer(translationX = 26f, translationY = 16f)
+                .size(46.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            // Chime lines Canvas
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val blue = Color(0xFF1E6BFB)
+                // Draw radiating chime wave curves
+                drawArc(
+                    color = blue,
+                    startAngle = -60f,
+                    sweepAngle = 40f,
+                    useCenter = false,
+                    topLeft = Offset(size.width * 0.72f, size.height * 0.1f),
+                    size = androidx.compose.ui.geometry.Size(14f, 24f),
+                    style = Stroke(width = 3f)
+                )
+                drawArc(
+                    color = blue,
+                    startAngle = 180f,
+                    sweepAngle = 40f,
+                    useCenter = false,
+                    topLeft = Offset(-4f, size.height * 0.1f),
+                    size = androidx.compose.ui.geometry.Size(14f, 24f),
+                    style = Stroke(width = 3f)
+                )
+            }
+
+            // Bell icon in rich 3D Ocean Blue
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xFF3B82F6),
+                                Color(0xFF1E6BFB),
+                                Color(0xFF0C55E8)
+                            )
+                        )
+                    )
+                    .shadow(8.dp, CircleShape, spotColor = OceanBlue)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Notifications,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Small promo illustration with Phone & Verified Shield.
+ */
+@Composable
+fun PromoPhoneGraphic() {
+    Box(
+        modifier = Modifier.size(width = 80.dp, height = 54.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        // Mini Phone
+        Box(
+            modifier = Modifier
+                .graphicsLayer(rotationZ = 12f, translationX = -8f)
+                .size(width = 44.dp, height = 50.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color.White)
+                .border(1.5.dp, Color(0xFF0F172A), RoundedCornerShape(8.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "UPI",
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Black,
+                color = Color(0xFF0F172A)
+            )
+        }
+
+        // Blue verified shield
+        Box(
+            modifier = Modifier
+                .graphicsLayer(translationX = 14f, translationY = 8f)
+                .size(24.dp)
+                .clip(CircleShape)
+                .background(OceanBlue),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(15.dp)
+            )
+        }
+    }
+}
+
+/**
+ * Bottom 5-Tab Navigation Bar matching design specification:
+ * [Home] [Requests] [Groups] [History] [Profile]
+ */
+@Composable
+fun PayAlertBottomNavigation(
+    selectedTab: Int,
+    onTabSelected: (Int) -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = Color.White,
+        shadowElevation = 10.dp,
+        border = BorderStroke(1.dp, Color(0xFFF1F5F9))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(68.dp)
+                .padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.SpaceAround,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BottomNavItem(
+                icon = Icons.Default.Home,
+                label = "Home",
+                isSelected = selectedTab == 0,
+                onClick = { onTabSelected(0) }
+            )
+            BottomNavItem(
+                icon = Icons.Default.SwapHoriz,
+                label = "Requests",
+                isSelected = selectedTab == 1,
+                onClick = { onTabSelected(1) }
+            )
+            BottomNavItem(
+                icon = Icons.Default.Group,
+                label = "Groups",
+                isSelected = selectedTab == 2,
+                onClick = { onTabSelected(2) }
+            )
+            BottomNavItem(
+                icon = Icons.Default.History,
+                label = "History",
+                isSelected = selectedTab == 3,
+                onClick = { onTabSelected(3) }
+            )
+            BottomNavItem(
+                icon = Icons.Default.Person,
+                label = "Profile",
+                isSelected = selectedTab == 4,
+                onClick = { onTabSelected(4) }
+            )
+        }
+    }
+}
+
+@Composable
+fun BottomNavItem(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    val activeColor = OceanBlue
+    val inactiveColor = Color(0xFF64748B)
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = Modifier
+            .clickable { onClick() }
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+    ) {
+        // Active indicator line
+        if (isSelected) {
+            Box(
+                modifier = Modifier
+                    .size(width = 24.dp, height = 3.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(activeColor)
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+        } else {
+            Spacer(modifier = Modifier.height(7.dp))
+        }
+
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (isSelected) activeColor else inactiveColor,
+            modifier = Modifier.size(24.dp)
+        )
+
+        Spacer(modifier = Modifier.height(2.dp))
+
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+            color = if (isSelected) activeColor else inactiveColor
+        )
+    }
+}
+

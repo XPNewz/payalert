@@ -1,14 +1,20 @@
 package com.payalert.app.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
@@ -26,21 +31,18 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.payalert.app.R
-import com.payalert.app.ui.theme.DiscordBlue
-import com.payalert.app.ui.theme.NavyPrimary
-import com.payalert.app.ui.theme.NavyPrimaryVariant
+import com.payalert.app.ui.theme.OceanBlue
+import com.payalert.app.ui.theme.OceanBlueDark
 import com.payalert.app.ui.theme.TextMuted
 import com.payalert.app.ui.theme.TextPrimary
 
 /**
- * PayAlert Official Brand Lettermark Icon
- * Minimal vector mark representing Growth (ascending loop), Idea (alert beacon),
- * and Emotion (warm, protective contours).
+ * PayAlert Official Brand Lettermark Icon in Ocean Blue
  */
 @Composable
 fun PayAlertLogoIcon(
     modifier: Modifier = Modifier,
-    tint: Color = DiscordBlue,
+    tint: Color = OceanBlue,
     contentDescription: String? = "PayAlert"
 ) {
     Icon(
@@ -59,7 +61,7 @@ fun PayAlertLogoBadge(
     modifier: Modifier = Modifier,
     size: Dp = 40.dp,
     shape: Shape = RoundedCornerShape(12.dp),
-    backgroundColor: Color = DiscordBlue,
+    backgroundColor: Color = OceanBlue,
     iconTint: Color = Color.White,
     elevation: Dp = 0.dp
 ) {
@@ -75,6 +77,69 @@ fun PayAlertLogoBadge(
             tint = iconTint,
             modifier = Modifier.size(size * 0.65f)
         )
+    }
+}
+
+/**
+ * Top App Bar Header from Design:
+ * [Logo Badge] PayAlert                (Profile Icon)
+ */
+@Composable
+fun PayAlertBrandHeader(
+    modifier: Modifier = Modifier,
+    onProfileClick: () -> Unit
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Logo + PayAlert
+        Row(
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            PayAlertLogoBadge(
+                size = 38.dp,
+                shape = RoundedCornerShape(12.dp),
+                backgroundColor = OceanBlue
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "Pay",
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFF0F172A),
+                    letterSpacing = (-0.5).sp
+                )
+                Text(
+                    text = "Alert",
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = OceanBlue,
+                    letterSpacing = (-0.5).sp
+                )
+            }
+        }
+
+        // Circular profile icon button
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(42.dp)
+                .clip(CircleShape)
+                .background(Color(0xFFE8F0FE))
+                .clickable { onProfileClick() }
+        ) {
+            Icon(
+                imageVector = Icons.Default.Person,
+                contentDescription = "Profile",
+                tint = OceanBlue,
+                modifier = Modifier.size(24.dp)
+            )
+        }
     }
 }
 
@@ -95,7 +160,7 @@ fun PayAlertBrandLockup(
         PayAlertLogoBadge(
             size = badgeSize,
             shape = RoundedCornerShape(10.dp),
-            backgroundColor = NavyPrimary
+            backgroundColor = OceanBlue
         )
         Spacer(modifier = Modifier.width(10.dp))
         Column {
@@ -118,4 +183,3 @@ fun PayAlertBrandLockup(
         }
     }
 }
-

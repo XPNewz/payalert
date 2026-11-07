@@ -31,6 +31,7 @@ import com.payalert.app.ui.screens.group.GroupMembersScreen
 import com.payalert.app.ui.screens.group.GroupsScreen
 import com.payalert.app.ui.screens.group.JoinGroupScreen
 import com.payalert.app.ui.screens.history.RequestDetailScreen
+import com.payalert.app.ui.screens.home.HomeScreen
 import com.payalert.app.ui.screens.intro.IntroScreen
 import com.payalert.app.ui.screens.payer.PayerPaymentScreen
 import com.payalert.app.ui.screens.proof.ProofDetailScreen
@@ -70,7 +71,7 @@ fun PayAlertNavHost(
         composable(Screen.Intro.route) {
             IntroScreen(
                 onIntroFinished = {
-                    val nextRoute = if (authRepository.currentUser != null) Screen.Groups.route else Screen.Login.route
+                    val nextRoute = if (authRepository.currentUser != null) Screen.Home.route else Screen.Login.route
                     navController.navigate(nextRoute) {
                         popUpTo(Screen.Intro.route) { inclusive = true }
                     }
@@ -83,7 +84,7 @@ fun PayAlertNavHost(
             LoginScreen(
                 authRepository = authRepository,
                 onLoginSuccess = {
-                    navController.navigate(Screen.Groups.route) {
+                    navController.navigate(Screen.Home.route) {
                         popUpTo(Screen.Login.route) { inclusive = true }
                     }
                 },
@@ -96,7 +97,7 @@ fun PayAlertNavHost(
             RegisterScreen(
                 authRepository = authRepository,
                 onRegisterSuccess = {
-                    navController.navigate(Screen.Groups.route) {
+                    navController.navigate(Screen.Home.route) {
                         popUpTo(Screen.Register.route) { inclusive = true }
                     }
                 },
@@ -126,6 +127,36 @@ fun PayAlertNavHost(
 
         composable(Screen.NotificationSettings.route) {
             NotificationSettingsScreen(onBack = { navController.popBackStack() })
+        }
+
+        // --- HOME SCREEN (Ocean Blue Theme) ---
+        composable(Screen.Home.route) {
+            HomeScreen(
+                authRepository = authRepository,
+                groupRepository = groupRepository,
+                paymentRepository = paymentRepository,
+                onNavigateToCreateRequest = { groupId ->
+                    if (groupId.isNotBlank()) {
+                        draftGroupId = groupId
+                        navController.navigate(Screen.ScanQr.createRoute(groupId))
+                    } else {
+                        navController.navigate(Screen.Groups.route)
+                    }
+                },
+                onNavigateToScanQr = { groupId ->
+                    if (groupId.isNotBlank()) {
+                        draftGroupId = groupId
+                        navController.navigate(Screen.ScanQr.createRoute(groupId))
+                    } else {
+                        navController.navigate(Screen.Groups.route)
+                    }
+                },
+                onNavigateToGroups = { navController.navigate(Screen.Groups.route) },
+                onNavigateToProfile = { navController.navigate(Screen.Profile.route) },
+                onNavigateToPendingRequests = { navController.navigate(Screen.Groups.route) },
+                onNavigateToRequestDetail = { requestId -> navController.navigate(Screen.RequestDetail.createRoute(requestId)) },
+                onNavigateToPayerPayment = { requestId -> navController.navigate(Screen.PayerPayment.createRoute(requestId)) }
+            )
         }
 
         // --- GROUPS HUB (All joined groups present at one place first) ---

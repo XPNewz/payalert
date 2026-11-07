@@ -8,8 +8,8 @@ sealed class Screen(val route: String) {
     object Profile : Screen("profile")
     object NotificationSettings : Screen("notification_settings")
 
+    object Home : Screen("home")
     object Groups : Screen("groups")
-    object Home : Screen("groups")
     object Dashboard : Screen("dashboard/{groupId}") {
         fun createRoute(groupId: String) = "dashboard/$groupId"
     }
