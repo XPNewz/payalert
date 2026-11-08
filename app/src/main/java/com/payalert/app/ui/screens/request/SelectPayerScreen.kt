@@ -254,7 +254,7 @@ fun SelectPayerScreen(
                                                 color = if (isSelected) OceanBlue else TextPrimary
                                             )
                                             Text(
-                                                text = "${grp.memberCount} members",
+                                                text = "${grp.memberUids.size} members",
                                                 fontSize = 11.sp,
                                                 color = if (isSelected) OceanBlue.copy(alpha = 0.8f) else TextMuted
                                             )
