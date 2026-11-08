@@ -25,22 +25,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Payment
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.VolumeUp
-import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -96,7 +93,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun ProfileScreen(
     authRepository: AuthRepository,
-    groupRepository: GroupRepository? = null,
+    groupRepository: GroupRepository,
     onBack: () -> Unit,
     onSignOut: () -> Unit,
     onNavigateToHome: () -> Unit = {},
@@ -110,11 +107,7 @@ fun ProfileScreen(
     val user = authRepository.currentUser
     val userUid = user?.uid ?: ""
 
-    val userGroups = if (groupRepository != null && userUid.isNotBlank()) {
-        groupRepository.getUserGroupsFlow(userUid).collectAsState(initial = emptyList()).value
-    } else {
-        emptyList()
-    }
+    val userGroups by groupRepository.getUserGroupsFlow(userUid).collectAsState(initial = emptyList())
 
     var displayName by remember { mutableStateOf(user?.displayName ?: "") }
     var isEditingName by remember { mutableStateOf(false) }
@@ -360,7 +353,7 @@ fun ProfileScreen(
                 SectionCard(title = "Payment & UPI Preferences") {
                     // Default UPI ID item
                     SettingClickableRow(
-                        icon = Icons.Default.AccountBalance,
+                        icon = Icons.Default.Payment,
                         title = "Default Receiving UPI ID",
                         subtitle = if (defaultUpiId.isNotBlank()) defaultUpiId else "Not set (Tap to add)",
                         badgeText = if (defaultUpiId.isNotBlank()) "Saved" else "Add",
@@ -432,7 +425,7 @@ fun ProfileScreen(
                     ItemDivider()
 
                     SettingSwitchRow(
-                        icon = Icons.Default.Vibration,
+                        icon = Icons.Default.PhoneAndroid,
                         title = "Vibrate on Incoming Alert",
                         subtitle = "Vibrate pattern when payment notification arrives",
                         checked = vibrationEnabled,
@@ -463,7 +456,7 @@ fun ProfileScreen(
                     ItemDivider()
 
                     SettingClickableRow(
-                        icon = Icons.Default.Security,
+                        icon = Icons.Default.Lock,
                         title = "UPI Payment Integrity",
                         subtitle = "Strict merchant payee matching active",
                         badgeText = "Protected",
@@ -480,7 +473,7 @@ fun ProfileScreen(
             item {
                 SectionCard(title = "Support & About") {
                     SettingClickableRow(
-                        icon = Icons.Default.HelpOutline,
+                        icon = Icons.Default.Info,
                         title = "How PayAlert Works & FAQs",
                         subtitle = "Guides on ringing alerts, groups, and proof checks",
                         onClick = { showFaqDialog = true }
@@ -489,7 +482,7 @@ fun ProfileScreen(
                     ItemDivider()
 
                     SettingClickableRow(
-                        icon = Icons.Default.DeleteSweep,
+                        icon = Icons.Default.Delete,
                         title = "Clear App Cache",
                         subtitle = "Free up space used by cached images and data",
                         onClick = {

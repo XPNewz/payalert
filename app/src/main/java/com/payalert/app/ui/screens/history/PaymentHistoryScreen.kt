@@ -63,7 +63,7 @@ import java.util.Locale
 fun PaymentHistoryScreen(
     authRepository: AuthRepository,
     paymentRepository: PaymentRepository,
-    groupRepository: GroupRepository? = null,
+    groupRepository: GroupRepository,
     onNavigateToHome: () -> Unit,
     onNavigateToRequests: () -> Unit,
     onNavigateToGroups: () -> Unit,
@@ -72,11 +72,7 @@ fun PaymentHistoryScreen(
 ) {
     val currentUid = authRepository.currentUser?.uid ?: ""
     val allRequests by paymentRepository.getUserAllRequestsFlow(currentUid).collectAsState(initial = emptyList())
-    val userGroups = if (groupRepository != null && currentUid.isNotBlank()) {
-        groupRepository.getUserGroupsFlow(currentUid).collectAsState(initial = emptyList()).value
-    } else {
-        emptyList()
-    }
+    val userGroups by groupRepository.getUserGroupsFlow(currentUid).collectAsState(initial = emptyList())
 
     // Filter to completed/paid payments
     val completedPayments = remember(allRequests) {

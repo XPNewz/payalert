@@ -74,7 +74,7 @@ import java.util.Locale
 fun RequestsScreen(
     authRepository: AuthRepository,
     paymentRepository: PaymentRepository,
-    groupRepository: GroupRepository? = null,
+    groupRepository: GroupRepository,
     onNavigateToHome: () -> Unit,
     onNavigateToGroups: () -> Unit,
     onNavigateToHistory: () -> Unit,
@@ -86,11 +86,7 @@ fun RequestsScreen(
 ) {
     val currentUid = authRepository.currentUser?.uid ?: ""
     val allRequests by paymentRepository.getUserAllRequestsFlow(currentUid).collectAsState(initial = emptyList())
-    val userGroups = if (groupRepository != null && currentUid.isNotBlank()) {
-        groupRepository.getUserGroupsFlow(currentUid).collectAsState(initial = emptyList()).value
-    } else {
-        emptyList()
-    }
+    val userGroups by groupRepository.getUserGroupsFlow(currentUid).collectAsState(initial = emptyList())
 
     // Tabs: 0 -> All, 1 -> Received (To Pay), 2 -> Sent (Requested)
     var selectedTab by remember { mutableIntStateOf(0) }
