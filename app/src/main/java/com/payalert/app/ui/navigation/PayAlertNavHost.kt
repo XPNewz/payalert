@@ -117,12 +117,21 @@ fun PayAlertNavHost(
         composable(Screen.Profile.route) {
             ProfileScreen(
                 authRepository = authRepository,
+                groupRepository = groupRepository,
                 onBack = { navController.popBackStack() },
                 onSignOut = {
                     navController.navigate(Screen.Login.route) {
                         popUpTo(0) { inclusive = true }
                     }
                 },
+                onNavigateToHome = {
+                    navController.navigate(Screen.Home.route) {
+                        popUpTo(Screen.Home.route) { inclusive = true }
+                    }
+                },
+                onNavigateToRequests = { navController.navigate(Screen.Requests.route) },
+                onNavigateToGroups = { navController.navigate(Screen.Groups.route) },
+                onNavigateToHistory = { navController.navigate(Screen.History.route) },
                 onNavigateToNotificationSettings = { navController.navigate(Screen.NotificationSettings.route) }
             )
         }
@@ -138,20 +147,14 @@ fun PayAlertNavHost(
                 groupRepository = groupRepository,
                 paymentRepository = paymentRepository,
                 onNavigateToCreateRequest = { groupId ->
-                    if (groupId.isNotBlank()) {
-                        draftGroupId = groupId
-                        navController.navigate(Screen.ScanQr.createRoute(groupId))
-                    } else {
-                        navController.navigate(Screen.Groups.route)
-                    }
+                    val targetGroupId = groupId.ifBlank { "default" }
+                    draftGroupId = targetGroupId
+                    navController.navigate(Screen.ScanQr.createRoute(targetGroupId))
                 },
                 onNavigateToScanQr = { groupId ->
-                    if (groupId.isNotBlank()) {
-                        draftGroupId = groupId
-                        navController.navigate(Screen.ScanQr.createRoute(groupId))
-                    } else {
-                        navController.navigate(Screen.Groups.route)
-                    }
+                    val targetGroupId = groupId.ifBlank { "default" }
+                    draftGroupId = targetGroupId
+                    navController.navigate(Screen.ScanQr.createRoute(targetGroupId))
                 },
                 onNavigateToRequests = { navController.navigate(Screen.Requests.route) },
                 onNavigateToGroups = { navController.navigate(Screen.Groups.route) },
@@ -167,6 +170,7 @@ fun PayAlertNavHost(
             RequestsScreen(
                 authRepository = authRepository,
                 paymentRepository = paymentRepository,
+                groupRepository = groupRepository,
                 onNavigateToHome = {
                     navController.navigate(Screen.Home.route) {
                         popUpTo(Screen.Home.route) { inclusive = true }
@@ -187,6 +191,7 @@ fun PayAlertNavHost(
             PaymentHistoryScreen(
                 authRepository = authRepository,
                 paymentRepository = paymentRepository,
+                groupRepository = groupRepository,
                 onNavigateToHome = {
                     navController.navigate(Screen.Home.route) {
                         popUpTo(Screen.Home.route) { inclusive = true }
@@ -357,9 +362,11 @@ fun PayAlertNavHost(
                 authRepository = authRepository,
                 groupRepository = groupRepository,
                 onBack = { navController.popBackStack() },
-                onPayerSelected = { member ->
+                onPayerSelected = { member, selectedGroupId, selectedGroupName ->
                     draftSelectedPayer = member
-                    navController.navigate(Screen.ConfirmRequest.createRoute(groupId))
+                    draftGroupId = selectedGroupId
+                    draftGroupName = selectedGroupName
+                    navController.navigate(Screen.ConfirmRequest.createRoute(selectedGroupId))
                 }
             )
         }
@@ -372,7 +379,7 @@ fun PayAlertNavHost(
             val groupId = backStackEntry.arguments?.getString("groupId") ?: ""
             if (draftSelectedPayer != null) {
                 ConfirmRequestScreen(
-                    groupId = groupId,
+                    groupId = draftGroupId.ifBlank { groupId },
                     groupName = draftGroupName,
                     merchantName = draftMerchantName,
                     merchantUpiId = draftMerchantUpiId,

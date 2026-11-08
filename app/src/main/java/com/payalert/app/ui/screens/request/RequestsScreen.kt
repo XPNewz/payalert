@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.payalert.app.data.repository.GroupRepository
 import com.payalert.app.data.model.PaymentRequest
 import com.payalert.app.data.repository.AuthRepository
 import com.payalert.app.data.repository.PaymentRepository
@@ -73,6 +74,7 @@ import java.util.Locale
 fun RequestsScreen(
     authRepository: AuthRepository,
     paymentRepository: PaymentRepository,
+    groupRepository: GroupRepository? = null,
     onNavigateToHome: () -> Unit,
     onNavigateToGroups: () -> Unit,
     onNavigateToHistory: () -> Unit,
@@ -84,13 +86,20 @@ fun RequestsScreen(
 ) {
     val currentUid = authRepository.currentUser?.uid ?: ""
     val allRequests by paymentRepository.getUserAllRequestsFlow(currentUid).collectAsState(initial = emptyList())
+    val userGroups = if (groupRepository != null && currentUid.isNotBlank()) {
+        groupRepository.getUserGroupsFlow(currentUid).collectAsState(initial = emptyList()).value
+    } else {
+        emptyList()
+    }
 
     // Tabs: 0 -> All, 1 -> Received (To Pay), 2 -> Sent (Requested)
     var selectedTab by remember { mutableIntStateOf(0) }
     // Status Filter: "ALL", "PENDING", "APPROVED", "COMPLETED", "REJECTED"
     var selectedStatusFilter by remember { mutableStateOf("ALL") }
+    // Group Filter: "" for all groups, or specific groupId
+    var selectedGroupFilter by remember { mutableStateOf("") }
 
-    val filteredList = remember(allRequests, selectedTab, selectedStatusFilter, currentUid) {
+    val filteredList = remember(allRequests, selectedTab, selectedStatusFilter, selectedGroupFilter, currentUid) {
         allRequests.filter { req ->
             val matchesTab = when (selectedTab) {
                 1 -> req.selectedPayerUid == currentUid // Received
@@ -102,7 +111,12 @@ fun RequestsScreen(
             } else {
                 req.status.equals(selectedStatusFilter, ignoreCase = true)
             }
-            matchesTab && matchesStatus
+            val matchesGroup = if (selectedGroupFilter.isBlank()) {
+                true
+            } else {
+                req.groupId == selectedGroupFilter
+            }
+            matchesTab && matchesStatus && matchesGroup
         }
     }
 
@@ -222,6 +236,55 @@ fun RequestsScreen(
                         }
                     }
                 }
+
+                // Optional Group Filter Chips if user has multiple groups
+                if (userGroups.size > 1) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        contentPadding = PaddingValues(vertical = 2.dp)
+                    ) {
+                        item {
+                            val isAllGroups = selectedGroupFilter.isBlank()
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (isAllGroups) Color(0xFFEEF4FF) else Color(0xFFF8FAFC))
+                                    .border(0.8.dp, if (isAllGroups) OceanBlue else Color(0xFFE2E8F0), RoundedCornerShape(8.dp))
+                                    .clickable { selectedGroupFilter = "" }
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = "All Groups",
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isAllGroups) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (isAllGroups) OceanBlue else Color(0xFF64748B)
+                                )
+                            }
+                        }
+
+                        items(userGroups, key = { it.groupId }) { grp ->
+                            val isSelected = selectedGroupFilter == grp.groupId
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (isSelected) Color(0xFFEEF4FF) else Color(0xFFF8FAFC))
+                                    .border(0.8.dp, if (isSelected) OceanBlue else Color(0xFFE2E8F0), RoundedCornerShape(8.dp))
+                                    .clickable { selectedGroupFilter = if (isSelected) "" else grp.groupId }
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = grp.groupName,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (isSelected) OceanBlue else Color(0xFF64748B)
+                                )
+                            }
+                        }
+                    }
+                }
             }
         },
         bottomBar = {
@@ -296,8 +359,12 @@ fun RequestsScreen(
                 contentPadding = PaddingValues(vertical = 12.dp)
             ) {
                 items(filteredList, key = { it.requestId }) { req ->
+                    val reqGroupName = req.groupName.takeIf { it.isNotBlank() && it != "Group" }
+                        ?: userGroups.firstOrNull { it.groupId == req.groupId }?.groupName
+                        ?: "Payment Group"
                     RequestCardHub(
                         request = req,
+                        groupName = reqGroupName,
                         currentUid = currentUid,
                         onPayNow = { onNavigateToPayerPayment(req.requestId) },
                         onUploadProof = { onNavigateToUploadProof(req.requestId) },
@@ -340,6 +407,7 @@ fun TabPill(
 @Composable
 fun RequestCardHub(
     request: PaymentRequest,
+    groupName: String = "",
     currentUid: String,
     onPayNow: () -> Unit,
     onUploadProof: () -> Unit,
@@ -350,6 +418,7 @@ fun RequestCardHub(
     val isPending = request.status.equals("PENDING", ignoreCase = true)
     val isProofSubmitted = request.proofId != null && !request.status.equals("VERIFIED", ignoreCase = true)
     val isCompleted = request.status.equals("COMPLETED", ignoreCase = true) || request.status.equals("APPROVED", ignoreCase = true) || request.status.equals("VERIFIED", ignoreCase = true)
+    val displayGroupName = groupName.ifBlank { request.groupName.ifBlank { "Group" } }
 
     val dateFormat = remember { SimpleDateFormat("MMM d, h:mm a", Locale.getDefault()) }
     val formattedDate = remember(request.createdAt) {
@@ -381,7 +450,8 @@ fun RequestCardHub(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .background(Color(0xFFEEF4FF))
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .border(1.dp, Color(0xFFD6E4FF), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 9.dp, vertical = 4.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Group,
@@ -391,7 +461,7 @@ fun RequestCardHub(
                     )
                     Spacer(modifier = Modifier.width(5.dp))
                     Text(
-                        text = request.groupName.ifBlank { "Group" },
+                        text = "Group: $displayGroupName",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = OceanBlue
@@ -442,6 +512,13 @@ fun RequestCardHub(
                         text = if (isReceived) "Requested by ${request.requesterName}" else "Assigned to ${request.selectedPayerName}",
                         fontSize = 13.sp,
                         color = Color(0xFF475569)
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "From Group: $displayGroupName",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = OceanBlue
                     )
                     if (request.description.isNotBlank()) {
                         Spacer(modifier = Modifier.height(2.dp))

@@ -499,8 +499,12 @@ fun HomeScreen(
                 items(recentActivityRequests.size) { index ->
                     val req = recentActivityRequests[index]
                     val isCompleted = req.status.equals("COMPLETED", ignoreCase = true) || req.status.equals("APPROVED", ignoreCase = true)
+                    val reqGroupName = req.groupName.takeIf { it.isNotBlank() && it != "Group" }
+                        ?: userGroups.firstOrNull { it.groupId == req.groupId }?.groupName
+                        ?: "Group"
                     ActivityItemCard(
                         avatarText = req.requesterName.take(1).uppercase().ifBlank { "U" },
+                        groupName = reqGroupName,
                         isCompletedIcon = isCompleted,
                         title = if (req.requesterUid == userUid) "Payment to ${req.merchantName.ifBlank { req.selectedPayerName }}" else req.requesterName,
                         subtitle = "₹${req.amount.toInt()} • ${req.description.ifBlank { "Payment Request" }}",
@@ -515,6 +519,7 @@ fun HomeScreen(
                 item {
                     ActivityItemCard(
                         avatarText = "S",
+                        groupName = userGroups.firstOrNull()?.groupName ?: "Flatmates",
                         isCompletedIcon = false,
                         title = "Shreya Kumari",
                         subtitle = "Requested ₹250 for \"Food\"",
@@ -528,6 +533,7 @@ fun HomeScreen(
                 item {
                     ActivityItemCard(
                         avatarText = "",
+                        groupName = userGroups.getOrNull(1)?.groupName ?: "Trip to Goa",
                         isCompletedIcon = true,
                         isCheckmark = true,
                         title = "Payment to Archit Anand",
@@ -542,6 +548,7 @@ fun HomeScreen(
                 item {
                     ActivityItemCard(
                         avatarText = "",
+                        groupName = userGroups.getOrNull(2)?.groupName ?: "Office Lunch",
                         isGroupIcon = true,
                         title = "Group Payment",
                         subtitle = "₹1200 • Completed",
@@ -619,6 +626,7 @@ fun HomeScreen(
 @Composable
 fun ActivityItemCard(
     avatarText: String = "",
+    groupName: String = "",
     isCompletedIcon: Boolean = false,
     isCheckmark: Boolean = false,
     isGroupIcon: Boolean = false,
@@ -699,6 +707,32 @@ fun ActivityItemCard(
 
             // Details Column
             Column(modifier = Modifier.weight(1f)) {
+                if (groupName.isNotBlank()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0xFFEEF4FF))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Group,
+                            contentDescription = null,
+                            tint = OceanBlue,
+                            modifier = Modifier.size(10.dp)
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text(
+                            text = groupName,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = OceanBlue,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(3.dp))
+                }
                 Text(
                     text = title,
                     fontSize = 15.sp,

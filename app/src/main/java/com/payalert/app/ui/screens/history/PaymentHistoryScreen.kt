@@ -2,6 +2,7 @@ package com.payalert.app.ui.screens.history
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.payalert.app.data.model.PaymentRequest
 import com.payalert.app.data.repository.AuthRepository
+import com.payalert.app.data.repository.GroupRepository
 import com.payalert.app.data.repository.PaymentRepository
 import com.payalert.app.ui.screens.home.PayAlertBottomNavigation
 import com.payalert.app.ui.screens.request.TabPill
@@ -61,6 +63,7 @@ import java.util.Locale
 fun PaymentHistoryScreen(
     authRepository: AuthRepository,
     paymentRepository: PaymentRepository,
+    groupRepository: GroupRepository? = null,
     onNavigateToHome: () -> Unit,
     onNavigateToRequests: () -> Unit,
     onNavigateToGroups: () -> Unit,
@@ -69,6 +72,11 @@ fun PaymentHistoryScreen(
 ) {
     val currentUid = authRepository.currentUser?.uid ?: ""
     val allRequests by paymentRepository.getUserAllRequestsFlow(currentUid).collectAsState(initial = emptyList())
+    val userGroups = if (groupRepository != null && currentUid.isNotBlank()) {
+        groupRepository.getUserGroupsFlow(currentUid).collectAsState(initial = emptyList()).value
+    } else {
+        emptyList()
+    }
 
     // Filter to completed/paid payments
     val completedPayments = remember(allRequests) {
@@ -276,8 +284,12 @@ fun PaymentHistoryScreen(
                 contentPadding = PaddingValues(vertical = 12.dp)
             ) {
                 items(filteredList, key = { it.requestId }) { req ->
+                    val reqGroupName = req.groupName.takeIf { it.isNotBlank() && it != "Group" }
+                        ?: userGroups.firstOrNull { it.groupId == req.groupId }?.groupName
+                        ?: "Payment Group"
                     PaymentHistoryCard(
                         request = req,
+                        groupName = reqGroupName,
                         currentUid = currentUid,
                         onClick = { onNavigateToRequestDetail(req.requestId) }
                     )
@@ -293,10 +305,12 @@ fun PaymentHistoryScreen(
 @Composable
 fun PaymentHistoryCard(
     request: PaymentRequest,
+    groupName: String = "",
     currentUid: String,
     onClick: () -> Unit
 ) {
     val isPayer = request.selectedPayerUid == currentUid
+    val displayGroupName = groupName.ifBlank { request.groupName.ifBlank { "Group" } }
     val dateFormat = remember { SimpleDateFormat("MMM d, yyyy • h:mm a", Locale.getDefault()) }
     val formattedDate = remember(request.createdAt) {
         request.createdAt?.let { dateFormat.format(it) } ?: "Recent"
@@ -346,15 +360,25 @@ fun PaymentHistoryCard(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
-                            .background(Color(0xFFF1F5F9))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                            .background(Color(0xFFEEF4FF))
+                            .border(0.8.dp, Color(0xFFD6E4FF), RoundedCornerShape(6.dp))
+                            .padding(horizontal = 7.dp, vertical = 2.dp)
                     ) {
-                        Text(
-                            text = request.groupName.ifBlank { "Group" },
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Color(0xFF475569)
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.Group,
+                                contentDescription = null,
+                                tint = OceanBlue,
+                                modifier = Modifier.size(11.dp)
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(
+                                text = displayGroupName,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = OceanBlue
+                            )
+                        }
                     }
                     if (request.transactionRef.isNotBlank()) {
                         Spacer(modifier = Modifier.width(6.dp))

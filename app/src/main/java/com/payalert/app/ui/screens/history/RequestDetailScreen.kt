@@ -128,7 +128,7 @@ fun RequestDetailScreen(
                             ReqRow("Purpose", req.description)
                             ReqRow("Requested by", req.requesterName)
                             ReqRow("Selected Payer", req.selectedPayerName)
-                            ReqRow("Group", req.groupName)
+                            ReqRow("Group", req.groupName.ifBlank { "Payment Group" })
                             if (req.transactionRef.isNotBlank()) {
                                 ReqRow("Transaction Ref", req.transactionRef)
                             }
