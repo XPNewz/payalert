@@ -112,7 +112,7 @@ fun RequestDetailScreen(
                 )
             } else {
                 val req = request!!
-                val isPayer = req.selectedPayerUid == currentUid
+                val isPayer = currentUid.isNotBlank() && req.selectedPayerUid == currentUid
 
                 Column(
                     modifier = Modifier
@@ -211,19 +211,20 @@ fun RequestDetailScreen(
                         }
                     }
 
-                    // Extra space for bottom floating buttons
-                    Spacer(modifier = Modifier.height(92.dp))
+                    // Extra space for bottom floating buttons when visible
+                    Spacer(modifier = Modifier.height(if (isPayer || req.isPaidOrDone || req.isRejected) 92.dp else 20.dp))
                 }
 
-                // Bottom Floating Action Buttons: 1. Mark as Paid, 2. Reject
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 14.dp)
-                ) {
-                    if (!req.isPaidOrDone && !req.isRejected) {
+                // Bottom Floating Action Buttons: 1. Mark as Paid, 2. Reject (Payer window only)
+                if (isPayer || req.isPaidOrDone || req.isRejected) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                    ) {
+                        if (isPayer && !req.isPaidOrDone && !req.isRejected) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -350,38 +351,39 @@ fun RequestDetailScreen(
                                 }
                             }
                         }
-                    } else {
-                        val isPaid = req.isPaidOrDone
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (isPaid) Color(0xFFDCFCE7) else Color(0xFFFEE2E2),
-                            shadowElevation = 6.dp,
-                            border = BorderStroke(
-                                1.dp,
-                                if (isPaid) Color(0xFF86EFAC) else Color(0xFFFCA5A5)
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 14.dp, horizontal = 16.dp)
+                        } else {
+                            val isPaid = req.isPaidOrDone
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (isPaid) Color(0xFFDCFCE7) else Color(0xFFFEE2E2),
+                                shadowElevation = 6.dp,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isPaid) Color(0xFF86EFAC) else Color(0xFFFCA5A5)
+                                ),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Icon(
-                                    imageVector = if (isPaid) Icons.Default.CheckCircle else Icons.Default.Close,
-                                    contentDescription = null,
-                                    tint = if (isPaid) EmeraldAccent else StatusRejectedColor,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = if (isPaid) "Marked as Paid" else "Request Rejected",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isPaid) EmeraldAccent else StatusRejectedColor
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 14.dp, horizontal = 16.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (isPaid) Icons.Default.CheckCircle else Icons.Default.Close,
+                                        contentDescription = null,
+                                        tint = if (isPaid) EmeraldAccent else StatusRejectedColor,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = if (isPaid) "Marked as Paid" else "Request Rejected",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isPaid) EmeraldAccent else StatusRejectedColor
+                                    )
+                                }
                             }
                         }
                     }
