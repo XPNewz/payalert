@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.payalert.app.data.repository.GroupRepository
 import com.payalert.app.data.model.PaymentRequest
+import com.payalert.app.data.model.PaymentRequestStatus
 import com.payalert.app.data.repository.AuthRepository
 import com.payalert.app.data.repository.PaymentRepository
 import com.payalert.app.ui.screens.home.PayAlertBottomNavigation
@@ -75,6 +76,7 @@ fun RequestsScreen(
     authRepository: AuthRepository,
     paymentRepository: PaymentRepository,
     groupRepository: GroupRepository,
+    initialStatusFilter: String = "ALL",
     onNavigateToHome: () -> Unit,
     onNavigateToGroups: () -> Unit,
     onNavigateToHistory: () -> Unit,
@@ -91,7 +93,7 @@ fun RequestsScreen(
     // Tabs: 0 -> All, 1 -> Received (To Pay), 2 -> Sent (Requested)
     var selectedTab by remember { mutableIntStateOf(0) }
     // Status Filter: "ALL", "PENDING", "APPROVED", "COMPLETED", "REJECTED"
-    var selectedStatusFilter by remember { mutableStateOf("ALL") }
+    var selectedStatusFilter by remember(initialStatusFilter) { mutableStateOf(initialStatusFilter) }
     // Group Filter: "" for all groups, or specific groupId
     var selectedGroupFilter by remember { mutableStateOf("") }
 
@@ -102,10 +104,13 @@ fun RequestsScreen(
                 2 -> req.requesterUid == currentUid // Sent
                 else -> true // All
             }
-            val matchesStatus = if (selectedStatusFilter == "ALL") {
-                true
-            } else {
-                req.status.equals(selectedStatusFilter, ignoreCase = true)
+            val matchesStatus = when (selectedStatusFilter.uppercase()) {
+                "ALL" -> true
+                "PENDING" -> req.isPendingActive
+                "COMPLETED" -> req.isPaidOrDone
+                "REJECTED" -> req.isRejected
+                "APPROVED" -> req.statusEnum == PaymentRequestStatus.APPROVED
+                else -> req.status.equals(selectedStatusFilter, ignoreCase = true)
             }
             val matchesGroup = if (selectedGroupFilter.isBlank()) {
                 true
@@ -117,7 +122,7 @@ fun RequestsScreen(
     }
 
     val receivedCount = remember(allRequests, currentUid) {
-        allRequests.count { it.selectedPayerUid == currentUid && it.status.equals("PENDING", ignoreCase = true) }
+        allRequests.count { it.selectedPayerUid == currentUid && it.isPendingActive }
     }
     val sentCount = remember(allRequests, currentUid) {
         allRequests.count { it.requesterUid == currentUid }
@@ -411,9 +416,10 @@ fun RequestCardHub(
     onVerifyProof: () -> Unit
 ) {
     val isReceived = request.selectedPayerUid == currentUid
-    val isPending = request.status.equals("PENDING", ignoreCase = true)
-    val isProofSubmitted = request.proofId != null && !request.status.equals("VERIFIED", ignoreCase = true)
-    val isCompleted = request.status.equals("COMPLETED", ignoreCase = true) || request.status.equals("APPROVED", ignoreCase = true) || request.status.equals("VERIFIED", ignoreCase = true)
+    val isCompleted = request.isPaidOrDone
+    val isRejected = request.isRejected
+    val isProofSubmitted = request.statusEnum == PaymentRequestStatus.PROOF_SUBMITTED
+    val isPending = request.isPendingActive
     val displayGroupName = groupName.ifBlank { request.groupName.ifBlank { "Group" } }
 
     val dateFormat = remember { SimpleDateFormat("MMM d, h:mm a", Locale.getDefault()) }
@@ -587,7 +593,7 @@ fun RequestCardHub(
                                 )
                             }
                         }
-                        else -> {
+                        isRejected -> {
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(10.dp))
@@ -595,10 +601,25 @@ fun RequestCardHub(
                                     .padding(horizontal = 8.dp, vertical = 3.dp)
                             ) {
                                 Text(
-                                    text = request.status,
+                                    text = "Rejected",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color(0xFFDC2626)
+                                )
+                            }
+                        }
+                        else -> {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color(0xFFF1F5F9))
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                            ) {
+                                Text(
+                                    text = request.status,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF64748B)
                                 )
                             }
                         }

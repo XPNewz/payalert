@@ -77,10 +77,7 @@ fun PaymentHistoryScreen(
     // Filter to completed/paid payments
     val completedPayments = remember(allRequests) {
         allRequests.filter {
-            it.status.equals("COMPLETED", ignoreCase = true) ||
-            it.status.equals("APPROVED", ignoreCase = true) ||
-            it.status.equals("VERIFIED", ignoreCase = true) ||
-            it.proofId != null
+            it.isPaidOrDone || (it.proofId != null && !it.isRejected)
         }
     }
 

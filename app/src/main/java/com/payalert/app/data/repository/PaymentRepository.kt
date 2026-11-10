@@ -8,10 +8,16 @@ import com.payalert.app.data.model.RequestEvent
 import com.payalert.app.data.supabase.SupabaseDatabaseClient
 import com.payalert.app.data.upi.UpiUriParser
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Calendar
 import java.util.Date
 import java.util.UUID
@@ -19,6 +25,83 @@ import java.util.UUID
 class PaymentRepository(
     private val supabaseClient: SupabaseDatabaseClient = SupabaseDatabaseClient()
 ) {
+    private data class StatusOverride(
+        val status: String,
+        val updatedAtMs: Long,
+        val verifiedByUid: String? = null,
+        val verifiedByName: String? = null,
+        val proofId: String? = null,
+        val proofImageUrl: String? = null
+    )
+
+    private val refreshSignal = MutableSharedFlow<Unit>(replay = 0, extraBufferCapacity = 64)
+    private val localOverrides = MutableStateFlow<Map<String, StatusOverride>>(emptyMap())
+    private val deletedRequestIds = MutableStateFlow<Set<String>>(emptySet())
+
+    /**
+     * Immediately wakes up all active real-time streams so backend changes reflect across all screens.
+     */
+    fun notifyDataChanged() {
+        refreshSignal.tryEmit(Unit)
+    }
+
+    private fun <T> observeWithRealtime(
+        pollIntervalMs: Long = 1500L,
+        fetcher: suspend () -> Result<T>
+    ): Flow<T> = flow {
+        while (currentCoroutineContext().isActive) {
+            val res = fetcher()
+            if (res.isSuccess) {
+                emit(res.getOrThrow())
+            }
+            withTimeoutOrNull(pollIntervalMs) {
+                refreshSignal.first()
+            }
+        }
+    }
+
+    private fun applyOverride(
+        req: PaymentRequest,
+        override: StatusOverride?,
+        nowMs: Long
+    ): PaymentRequest {
+        if (override == null) return req
+        // Keep optimistic override for 5 seconds until backend reflects it
+        if ((nowMs - override.updatedAtMs) > 5000L || req.status.equals(override.status, ignoreCase = true)) {
+            return req
+        }
+        return req.copy(
+            status = override.status,
+            verifiedByUid = override.verifiedByUid ?: req.verifiedByUid,
+            verifiedByName = override.verifiedByName ?: req.verifiedByName,
+            proofId = override.proofId ?: req.proofId,
+            proofImageUrl = override.proofImageUrl ?: req.proofImageUrl
+        )
+    }
+
+    private fun recordLocalOverride(
+        requestId: String,
+        status: String,
+        verifiedByUid: String? = null,
+        verifiedByName: String? = null,
+        proofId: String? = null,
+        proofImageUrl: String? = null
+    ) {
+        localOverrides.value = localOverrides.value + (
+            requestId to StatusOverride(
+                status = status,
+                updatedAtMs = System.currentTimeMillis(),
+                verifiedByUid = verifiedByUid,
+                verifiedByName = verifiedByName,
+                proofId = proofId,
+                proofImageUrl = proofImageUrl
+            )
+        )
+    }
+
+    private fun clearLocalOverride(requestId: String) {
+        localOverrides.value = localOverrides.value - requestId
+    }
 
     /**
      * Creates a new payment request in Supabase.
@@ -84,6 +167,7 @@ class PaymentRepository(
 
             val res = supabaseClient.createPaymentRequest(request)
             if (res.isSuccess) {
+                notifyDataChanged()
                 Result.success(request)
             } else {
                 Result.failure(res.exceptionOrNull()!!)
@@ -94,39 +178,41 @@ class PaymentRepository(
     }
 
     /**
-     * Real-time stream of all payment requests for a group via background polling.
+     * Real-time stream of all payment requests for a group.
+     * Refreshes immediately on any local mutation and polls backend every 1.5s for external updates.
      */
-    fun getGroupRequestsFlow(groupId: String): Flow<List<PaymentRequest>> = flow {
-        if (groupId.isBlank()) {
-            emit(emptyList())
-            return@flow
-        }
+    fun getGroupRequestsFlow(groupId: String): Flow<List<PaymentRequest>> {
+        if (groupId.isBlank()) return flowOf(emptyList())
 
-        while (currentCoroutineContext().isActive) {
-            val res = supabaseClient.getGroupPaymentRequests(groupId)
-            if (res.isSuccess) {
-                emit(res.getOrThrow())
-            }
-            delay(3000) // Poll every 3 seconds
-        }
+        return combine(
+            observeWithRealtime { supabaseClient.getGroupPaymentRequests(groupId) },
+            localOverrides,
+            deletedRequestIds
+        ) { list, overrides, deleted ->
+            val now = System.currentTimeMillis()
+            list.filter { it.requestId !in deleted }
+                .map { applyOverride(it, overrides[it.requestId], now) }
+        }.distinctUntilChanged()
     }
 
     /**
-     * Real-time stream of a single payment request via background polling.
+     * Real-time stream of a single payment request.
+     * Refreshes immediately on any local mutation and polls backend every 1.5s for external updates.
      */
-    fun getPaymentRequestFlow(requestId: String): Flow<PaymentRequest?> = flow {
-        if (requestId.isBlank()) {
-            emit(null)
-            return@flow
-        }
+    fun getPaymentRequestFlow(requestId: String): Flow<PaymentRequest?> {
+        if (requestId.isBlank()) return flowOf(null)
 
-        while (currentCoroutineContext().isActive) {
-            val res = supabaseClient.getPaymentRequestById(requestId)
-            if (res.isSuccess) {
-                emit(res.getOrThrow())
+        return combine(
+            observeWithRealtime { supabaseClient.getPaymentRequestById(requestId) },
+            localOverrides,
+            deletedRequestIds
+        ) { req, overrides, deleted ->
+            if (req == null || req.requestId in deleted) {
+                null
+            } else {
+                applyOverride(req, overrides[req.requestId], System.currentTimeMillis())
             }
-            delay(3000)
-        }
+        }.distinctUntilChanged()
     }
 
     /**
@@ -152,25 +238,34 @@ class PaymentRepository(
 
     /**
      * Real-time stream of all payment requests for the user across all groups.
+     * Refreshes immediately on any local mutation and polls backend every 1.5s for external updates.
      */
-    fun getUserAllRequestsFlow(userUid: String): Flow<List<PaymentRequest>> = flow {
-        if (userUid.isBlank()) {
-            emit(emptyList())
-            return@flow
-        }
-        while (currentCoroutineContext().isActive) {
-            val res = supabaseClient.getUserAllRequests(userUid)
-            if (res.isSuccess) {
-                emit(res.getOrThrow())
-            }
-            delay(3000)
-        }
+    fun getUserAllRequestsFlow(userUid: String): Flow<List<PaymentRequest>> {
+        if (userUid.isBlank()) return flowOf(emptyList())
+
+        return combine(
+            observeWithRealtime { supabaseClient.getUserAllRequests(userUid) },
+            localOverrides,
+            deletedRequestIds
+        ) { list, overrides, deleted ->
+            val now = System.currentTimeMillis()
+            list.filter { it.requestId !in deleted }
+                .map { applyOverride(it, overrides[it.requestId], now) }
+        }.distinctUntilChanged()
     }
+
     /**
      * Deletes a payment request by its ID.
      */
     suspend fun deletePaymentRequest(requestId: String): Result<Unit> {
-        return supabaseClient.deletePaymentRequest(requestId)
+        deletedRequestIds.value = deletedRequestIds.value + requestId
+        val res = supabaseClient.deletePaymentRequest(requestId)
+        if (res.isSuccess) {
+            notifyDataChanged()
+        } else {
+            deletedRequestIds.value = deletedRequestIds.value - requestId
+        }
+        return res
     }
 
     /**
@@ -192,18 +287,39 @@ class PaymentRepository(
                 return Result.failure(IllegalStateException("Only the selected payer can approve this request"))
             }
 
-            supabaseClient.updatePaymentRequestStatus(
+            recordLocalOverride(requestId, PaymentRequestStatus.APPROVED.name)
+            val res = supabaseClient.updatePaymentRequestStatus(
                 requestId = requestId,
                 status = PaymentRequestStatus.APPROVED.name,
                 approvedAt = Date()
             )
+            if (res.isSuccess) {
+                notifyDataChanged()
+            } else {
+                clearLocalOverride(requestId)
+            }
+            res
         } catch (e: Exception) {
+            clearLocalOverride(requestId)
             Result.failure(e)
         }
     }
 
     /**
-     * Payer rejects payment request: PENDING/APPROVED -> REJECTED.
+     * Marks any payment request directly as paid/done (VERIFIED_PAID).
+     * Immediately updates all real-time streams and removes it from pending categories.
+     */
+    suspend fun markAsPaid(
+        requestId: String,
+        actorUid: String,
+        actorName: String
+    ): Result<Unit> {
+        return verifyPayment(requestId, actorUid, actorName)
+    }
+
+    /**
+     * Payer or participant rejects payment request: -> REJECTED.
+     * Immediately updates all real-time streams and removes it from pending categories.
      */
     suspend fun rejectRequest(
         requestId: String,
@@ -212,12 +328,20 @@ class PaymentRepository(
         reason: String = ""
     ): Result<Unit> {
         return try {
-            supabaseClient.updatePaymentRequestStatus(
+            recordLocalOverride(requestId, PaymentRequestStatus.REJECTED.name)
+            val res = supabaseClient.updatePaymentRequestStatus(
                 requestId = requestId,
                 status = PaymentRequestStatus.REJECTED.name,
                 rejectedAt = Date()
             )
+            if (res.isSuccess) {
+                notifyDataChanged()
+            } else {
+                clearLocalOverride(requestId)
+            }
+            res
         } catch (e: Exception) {
+            clearLocalOverride(requestId)
             Result.failure(e)
         }
     }
@@ -237,6 +361,12 @@ class PaymentRepository(
             val proofId = "prf_" + UUID.randomUUID().toString().replace("-", "").take(16)
             val now = Date()
 
+            recordLocalOverride(
+                requestId = requestId,
+                status = PaymentRequestStatus.PROOF_SUBMITTED.name,
+                proofId = proofId,
+                proofImageUrl = downloadUrl
+            )
             val updateRes = supabaseClient.updatePaymentRequestStatus(
                 requestId = requestId,
                 status = PaymentRequestStatus.PROOF_SUBMITTED.name,
@@ -246,8 +376,11 @@ class PaymentRepository(
             )
 
             if (updateRes.isFailure) {
+                clearLocalOverride(requestId)
                 return Result.failure(updateRes.exceptionOrNull()!!)
             }
+
+            notifyDataChanged()
 
             val proof = PaymentProof(
                 proofId = proofId,
@@ -264,12 +397,13 @@ class PaymentRepository(
 
             Result.success(proof)
         } catch (e: Exception) {
+            clearLocalOverride(requestId)
             Result.failure(e)
         }
     }
 
     /**
-     * Requester confirms verification: PROOF_SUBMITTED -> VERIFIED_PAID.
+     * Confirms verification / payment completion: -> VERIFIED_PAID.
      */
     suspend fun verifyPayment(
         requestId: String,
@@ -277,14 +411,27 @@ class PaymentRepository(
         verifierName: String
     ): Result<Unit> {
         return try {
-            supabaseClient.updatePaymentRequestStatus(
+            recordLocalOverride(
+                requestId = requestId,
+                status = PaymentRequestStatus.VERIFIED_PAID.name,
+                verifiedByUid = verifierUid,
+                verifiedByName = verifierName
+            )
+            val res = supabaseClient.updatePaymentRequestStatus(
                 requestId = requestId,
                 status = PaymentRequestStatus.VERIFIED_PAID.name,
                 verifiedByUid = verifierUid,
                 verifiedByName = verifierName,
                 verifiedAt = Date()
             )
+            if (res.isSuccess) {
+                notifyDataChanged()
+            } else {
+                clearLocalOverride(requestId)
+            }
+            res
         } catch (e: Exception) {
+            clearLocalOverride(requestId)
             Result.failure(e)
         }
     }

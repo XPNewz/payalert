@@ -189,20 +189,18 @@ fun DashboardScreen(
         }
     }
 
-    val pendingCount = requests.count { it.statusEnum == PaymentRequestStatus.PENDING }
+    val pendingCount = requests.count { it.isPendingActive }
     val myAlertsCount = requests.count {
-        it.selectedPayerUid == currentUid &&
-                it.statusEnum in listOf(PaymentRequestStatus.PENDING, PaymentRequestStatus.APPROVED)
+        it.selectedPayerUid == currentUid && it.isPendingActive
     }
-    val paidCount = requests.count { it.statusEnum == PaymentRequestStatus.VERIFIED_PAID }
+    val paidCount = requests.count { it.isPaidOrDone }
 
     val filteredRequests = when (selectedFilterIndex) {
-        1 -> requests.filter { it.statusEnum == PaymentRequestStatus.PENDING }
+        1 -> requests.filter { it.isPendingActive }
         2 -> requests.filter {
-            it.selectedPayerUid == currentUid &&
-                    it.statusEnum in listOf(PaymentRequestStatus.PENDING, PaymentRequestStatus.APPROVED)
+            it.selectedPayerUid == currentUid && it.isPendingActive
         }
-        3 -> requests.filter { it.statusEnum == PaymentRequestStatus.VERIFIED_PAID }
+        3 -> requests.filter { it.isPaidOrDone }
         else -> requests
     }
 

@@ -56,8 +56,33 @@ data class PaymentRequest(
     @PropertyName("verifiedAt") val verifiedAt: Date? = null
 ) {
     val statusEnum: PaymentRequestStatus
-        get() = runCatching { PaymentRequestStatus.valueOf(status) }.getOrDefault(PaymentRequestStatus.PENDING)
+        get() = when (status.trim().uppercase()) {
+            "PENDING" -> PaymentRequestStatus.PENDING
+            "APPROVED" -> PaymentRequestStatus.APPROVED
+            "REJECTED", "DECLINED", "CANCELLED" -> PaymentRequestStatus.REJECTED
+            "PROOF_SUBMITTED", "PROOF ATTACHED" -> PaymentRequestStatus.PROOF_SUBMITTED
+            "VERIFIED_PAID", "VERIFIED", "PAID", "COMPLETED", "DONE" -> PaymentRequestStatus.VERIFIED_PAID
+            "PAYMENT_FAILED", "FAILED" -> PaymentRequestStatus.PAYMENT_FAILED
+            "EXPIRED" -> PaymentRequestStatus.EXPIRED
+            else -> runCatching { PaymentRequestStatus.valueOf(status.trim().uppercase()) }
+                .getOrDefault(PaymentRequestStatus.PENDING)
+        }
+
+    val isPaidOrDone: Boolean
+        get() = statusEnum == PaymentRequestStatus.VERIFIED_PAID
+
+    val isRejected: Boolean
+        get() = statusEnum == PaymentRequestStatus.REJECTED
+
+    val isPendingActive: Boolean
+        get() = !isPaidOrDone &&
+            !isRejected &&
+            statusEnum != PaymentRequestStatus.PAYMENT_FAILED &&
+            statusEnum != PaymentRequestStatus.EXPIRED &&
+            !isExpired &&
+            statusEnum in setOf(PaymentRequestStatus.PENDING, PaymentRequestStatus.APPROVED)
 
     val isExpired: Boolean
-        get() = statusEnum == PaymentRequestStatus.EXPIRED || (expiresAt != null && Date().after(expiresAt))
+        get() = status.trim().equals(PaymentRequestStatus.EXPIRED.name, ignoreCase = true) ||
+            (expiresAt != null && Date().after(expiresAt))
 }

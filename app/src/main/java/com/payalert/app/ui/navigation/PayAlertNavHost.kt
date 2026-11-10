@@ -129,7 +129,7 @@ fun PayAlertNavHost(
                         popUpTo(Screen.Home.route) { inclusive = true }
                     }
                 },
-                onNavigateToRequests = { navController.navigate(Screen.Requests.route) },
+                onNavigateToRequests = { navController.navigate(Screen.Requests.createRoute("ALL")) },
                 onNavigateToGroups = { navController.navigate(Screen.Groups.route) },
                 onNavigateToHistory = { navController.navigate(Screen.History.route) },
                 onNavigateToNotificationSettings = { navController.navigate(Screen.NotificationSettings.route) }
@@ -156,7 +156,8 @@ fun PayAlertNavHost(
                     draftGroupId = targetGroupId
                     navController.navigate(Screen.ScanQr.createRoute(targetGroupId))
                 },
-                onNavigateToRequests = { navController.navigate(Screen.Requests.route) },
+                onNavigateToRequests = { navController.navigate(Screen.Requests.createRoute("ALL")) },
+                onNavigateToPendingRequests = { navController.navigate(Screen.Requests.createRoute("PENDING")) },
                 onNavigateToGroups = { navController.navigate(Screen.Groups.route) },
                 onNavigateToHistory = { navController.navigate(Screen.History.route) },
                 onNavigateToProfile = { navController.navigate(Screen.Profile.route) },
@@ -166,11 +167,16 @@ fun PayAlertNavHost(
         }
 
         // --- REQUESTS HUB (All requests sent or received across all groups) ---
-        composable(Screen.Requests.route) {
+        composable(
+            route = Screen.Requests.route,
+            arguments = listOf(navArgument("filter") { type = NavType.StringType; defaultValue = "ALL" })
+        ) { backStackEntry ->
+            val initialFilter = backStackEntry.arguments?.getString("filter") ?: "ALL"
             RequestsScreen(
                 authRepository = authRepository,
                 paymentRepository = paymentRepository,
                 groupRepository = groupRepository,
+                initialStatusFilter = initialFilter,
                 onNavigateToHome = {
                     navController.navigate(Screen.Home.route) {
                         popUpTo(Screen.Home.route) { inclusive = true }
@@ -197,7 +203,7 @@ fun PayAlertNavHost(
                         popUpTo(Screen.Home.route) { inclusive = true }
                     }
                 },
-                onNavigateToRequests = { navController.navigate(Screen.Requests.route) },
+                onNavigateToRequests = { navController.navigate(Screen.Requests.createRoute("ALL")) },
                 onNavigateToGroups = { navController.navigate(Screen.Groups.route) },
                 onNavigateToProfile = { navController.navigate(Screen.Profile.route) },
                 onNavigateToRequestDetail = { reqId -> navController.navigate(Screen.RequestDetail.createRoute(reqId)) }
@@ -221,7 +227,7 @@ fun PayAlertNavHost(
                         popUpTo(Screen.Home.route) { inclusive = true }
                     }
                 },
-                onNavigateToRequests = { navController.navigate(Screen.Requests.route) },
+                onNavigateToRequests = { navController.navigate(Screen.Requests.createRoute("ALL")) },
                 onNavigateToHistory = { navController.navigate(Screen.History.route) }
             )
         }
