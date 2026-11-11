@@ -118,6 +118,10 @@ dependencies {
     // Coroutines Play Services
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.0")
 
+    // Google Sign-In & Custom Tabs Browser (for Google / Microsoft Outlook OAuth flows)
+    implementation("com.google.android.gms:play-services-auth:21.2.0")
+    implementation("androidx.browser:browser:1.8.0")
+
     // Image loading (Coil)
     implementation("io.coil-kt:coil-compose:2.6.0")
 

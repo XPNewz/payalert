@@ -1,8 +1,6 @@
 package com.payalert.app.ui.screens.auth
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
+import android.util.Patterns
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -10,14 +8,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,15 +34,11 @@ import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -63,14 +54,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -92,7 +77,6 @@ import com.payalert.app.ui.theme.EmeraldAccent
 import com.payalert.app.ui.theme.OceanBlue
 import com.payalert.app.ui.theme.OceanBlueBorder
 import com.payalert.app.ui.theme.OceanBlueLight
-import com.payalert.app.ui.theme.SurfaceMuted
 import com.payalert.app.ui.theme.TextMuted
 import com.payalert.app.ui.theme.TextPrimary
 import com.payalert.app.ui.theme.TextSecondary
@@ -128,8 +112,14 @@ fun LoginScreen(
     var resendSeconds by remember { mutableIntStateOf(0) }
 
     var isLoading by remember { mutableStateOf(false) }
-    var oauthLoadingProvider by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    val socialAuth = rememberSocialAuthController(
+        authRepository = authRepository,
+        isExternalBusy = isLoading,
+        onSuccess = onLoginSuccess,
+        onError = { errorMessage = it }
+    )
 
     LaunchedEffect(resendSeconds) {
         if (resendSeconds > 0) {
@@ -171,34 +161,6 @@ fun LoginScreen(
                 errorMessage = msg
             }
         )
-    }
-
-    fun handleOAuthLogin(providerId: String, label: String) {
-        val act = activity
-        if (act == null) {
-            errorMessage = "Unable to launch $label sign-in from this context."
-            return
-        }
-        if (isLoading || oauthLoadingProvider != null) return
-        oauthLoadingProvider = providerId
-        errorMessage = null
-        scope.launch {
-            val result = authRepository.signInWithOAuthProvider(providerId, act)
-            oauthLoadingProvider = null
-            if (result.isSuccess) {
-                onLoginSuccess()
-            } else {
-                val rawErr = result.exceptionOrNull()?.localizedMessage ?: "$label sign-in failed"
-                errorMessage = if (
-                    rawErr.contains("OPERATION_NOT_ALLOWED", ignoreCase = true) ||
-                    rawErr.contains("provider is disabled", ignoreCase = true)
-                ) {
-                    "$label sign-in needs to be enabled in Firebase Console → Authentication → Sign-in method."
-                } else {
-                    rawErr
-                }
-            }
-        }
     }
 
     Box(
@@ -511,7 +473,7 @@ fun LoginScreen(
                             else -> "SIGN IN"
                         },
                         isLoading = isLoading,
-                        enabled = oauthLoadingProvider == null,
+                        enabled = socialAuth.oauthLoadingProvider == null,
                         onClick = {
                             if (isPhoneMode) {
                                 if (verificationId == null) {
@@ -529,24 +491,35 @@ fun LoginScreen(
                                         if (res.isSuccess) {
                                             onLoginSuccess()
                                         } else {
-                                            errorMessage = res.exceptionOrNull()?.localizedMessage ?: "Invalid OTP"
+                                            errorMessage = authRepository.formatAuthError(
+                                                res.exceptionOrNull(),
+                                                "Invalid OTP"
+                                            )
                                         }
                                     }
                                 }
                             } else {
-                                if (identifier.isBlank() || password.isBlank()) {
+                                val cleanEmail = identifier.trim()
+                                if (cleanEmail.isBlank() || password.isBlank()) {
                                     errorMessage = "Please enter your email and password"
+                                    return@PrimaryButton
+                                }
+                                if (!Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()) {
+                                    errorMessage = "Please enter a valid email address or mobile number"
                                     return@PrimaryButton
                                 }
                                 isLoading = true
                                 errorMessage = null
                                 scope.launch {
-                                    val result = authRepository.signIn(identifier.trim(), password)
+                                    val result = authRepository.signIn(cleanEmail, password)
                                     isLoading = false
                                     if (result.isSuccess) {
                                         onLoginSuccess()
                                     } else {
-                                        errorMessage = result.exceptionOrNull()?.localizedMessage ?: "Sign in failed"
+                                        errorMessage = authRepository.formatAuthError(
+                                            result.exceptionOrNull(),
+                                            "Sign in failed"
+                                        )
                                     }
                                 }
                             }
@@ -555,103 +528,11 @@ fun LoginScreen(
 
                     Spacer(modifier = Modifier.height(20.dp))
 
-                    // Divider: Or continue with
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        HorizontalDivider(
-                            modifier = Modifier.weight(1f),
-                            color = CardBorder,
-                            thickness = 1.dp
-                        )
-                        Text(
-                            text = "Or continue with",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = TextMuted,
-                            modifier = Modifier.padding(horizontal = 12.dp)
-                        )
-                        HorizontalDivider(
-                            modifier = Modifier.weight(1f),
-                            color = CardBorder,
-                            thickness = 1.dp
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // Google & Outlook OAuth Buttons
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        // Google Sign In Button
-                        OutlinedButton(
-                            onClick = { handleOAuthLogin("google.com", "Google") },
-                            enabled = !isLoading && oauthLoadingProvider == null,
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, CardBorder),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = Color.White,
-                                contentColor = TextPrimary
-                            ),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(50.dp)
-                        ) {
-                            if (oauthLoadingProvider == "google.com") {
-                                CircularProgressIndicator(
-                                    color = OceanBlue,
-                                    strokeWidth = 2.dp,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            } else {
-                                GoogleBrandIcon(modifier = Modifier.size(20.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Google",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = TextPrimary
-                                )
-                            }
-                        }
-
-                        // Outlook Sign In Button
-                        OutlinedButton(
-                            onClick = { handleOAuthLogin("microsoft.com", "Outlook") },
-                            enabled = !isLoading && oauthLoadingProvider == null,
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, CardBorder),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = Color.White,
-                                contentColor = TextPrimary
-                            ),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(50.dp)
-                        ) {
-                            if (oauthLoadingProvider == "microsoft.com") {
-                                CircularProgressIndicator(
-                                    color = Color(0xFF0078D4),
-                                    strokeWidth = 2.dp,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            } else {
-                                OutlookBrandIcon(modifier = Modifier.size(20.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Outlook",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = TextPrimary
-                                )
-                            }
-                        }
-                    }
+                    OAuthDividerAndButtons(
+                        dividerText = "Or continue with",
+                        controller = socialAuth,
+                        isExternalBusy = isLoading
+                    )
                 }
             }
 
@@ -705,109 +586,4 @@ fun LoginScreen(
             Spacer(modifier = Modifier.height(16.dp))
         }
     }
-}
-
-@Composable
-private fun GoogleBrandIcon(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val strokeWidth = size.minDimension * 0.22f
-        val inset = strokeWidth / 2f
-        val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
-        val topLeft = Offset(inset, inset)
-
-        // Red arc (top)
-        drawArc(
-            color = Color(0xFFEA4335),
-            startAngle = -145f,
-            sweepAngle = 105f,
-            useCenter = false,
-            topLeft = topLeft,
-            size = arcSize,
-            style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
-        )
-        // Yellow arc (left)
-        drawArc(
-            color = Color(0xFFFBBC05),
-            startAngle = 145f,
-            sweepAngle = 70f,
-            useCenter = false,
-            topLeft = topLeft,
-            size = arcSize,
-            style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
-        )
-        // Green arc (bottom)
-        drawArc(
-            color = Color(0xFF34A853),
-            startAngle = 45f,
-            sweepAngle = 100f,
-            useCenter = false,
-            topLeft = topLeft,
-            size = arcSize,
-            style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
-        )
-        // Blue arc (right)
-        drawArc(
-            color = Color(0xFF4285F4),
-            startAngle = -10f,
-            sweepAngle = 60f,
-            useCenter = false,
-            topLeft = topLeft,
-            size = arcSize,
-            style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
-        )
-        // Blue horizontal bar
-        drawLine(
-            color = Color(0xFF4285F4),
-            start = Offset(size.width * 0.52f, size.height * 0.5f),
-            end = Offset(size.width * 0.94f, size.height * 0.5f),
-            strokeWidth = strokeWidth,
-            cap = StrokeCap.Butt
-        )
-    }
-}
-
-@Composable
-private fun OutlookBrandIcon(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        // Back envelope body (Microsoft Outlook Blue)
-        drawRoundRect(
-            color = Color(0xFF28A8EA),
-            topLeft = Offset(w * 0.30f, h * 0.16f),
-            size = Size(w * 0.64f, h * 0.68f),
-            cornerRadius = CornerRadius(w * 0.1f, w * 0.1f)
-        )
-        // Lower darker blue envelope fold
-        val flapPath = Path().apply {
-            moveTo(w * 0.32f, h * 0.22f)
-            lineTo(w * 0.62f, h * 0.48f)
-            lineTo(w * 0.92f, h * 0.22f)
-        }
-        drawPath(
-            path = flapPath,
-            color = Color(0xFF0364B8),
-            style = Stroke(width = w * 0.08f, cap = StrokeCap.Round)
-        )
-        // Front Outlook blue "O" tile
-        drawRoundRect(
-            color = Color(0xFF0078D4),
-            topLeft = Offset(w * 0.06f, h * 0.22f),
-            size = Size(w * 0.52f, h * 0.56f),
-            cornerRadius = CornerRadius(w * 0.1f, w * 0.1f)
-        )
-        // White "O" inside front tile
-        drawCircle(
-            color = Color.White,
-            radius = w * 0.14f,
-            center = Offset(w * 0.32f, h * 0.50f),
-            style = Stroke(width = w * 0.07f)
-        )
-    }
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
 }

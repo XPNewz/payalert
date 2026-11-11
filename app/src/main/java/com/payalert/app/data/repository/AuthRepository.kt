@@ -1,9 +1,15 @@
 package com.payalert.app.data.repository
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import com.google.firebase.FirebaseException
+import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.auth.AuthResult
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthException
+import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.OAuthProvider
 import com.google.firebase.auth.PhoneAuthCredential
 import com.google.firebase.auth.PhoneAuthOptions
@@ -39,46 +45,104 @@ class AuthRepository(
         awaitClose { auth.removeAuthStateListener(listener) }
     }
 
-    private suspend fun syncUserToSupabase(user: FirebaseUser, fallbackIdentifier: String = "") {
+    private fun extractProfileString(profile: Map<String, Any>?, vararg keys: String): String? {
+        if (profile == null) return null
+        for (key in keys) {
+            val value = (profile[key] as? String)?.trim()
+            if (!value.isNullOrBlank()) return value
+        }
+        return null
+    }
+
+    private suspend fun syncUserToSupabase(
+        user: FirebaseUser,
+        fallbackIdentifier: String = "",
+        fallbackName: String? = null
+    ) {
         val fcmToken = runCatching { messaging.token.await() }.getOrNull()
+        val providerEmail = user.providerData
+            .firstNotNullOfOrNull { info -> info.email?.takeIf { it.isNotBlank() } }
+        val providerName = user.providerData
+            .firstNotNullOfOrNull { info -> info.displayName?.takeIf { it.isNotBlank() } }
+
         val resolvedEmail = user.email?.takeIf { it.isNotBlank() }
+            ?: providerEmail
+            ?: fallbackIdentifier.takeIf { it.isNotBlank() }
             ?: user.phoneNumber?.takeIf { it.isNotBlank() }
-            ?: fallbackIdentifier
+            ?: ""
+
         val resolvedName = user.displayName?.takeIf { it.isNotBlank() }
-            ?: user.email?.substringBefore("@")?.takeIf { it.isNotBlank() }
+            ?: fallbackName?.takeIf { it.isNotBlank() }
+            ?: providerName
+            ?: resolvedEmail.substringBefore("@").takeIf { it.isNotBlank() && resolvedEmail.contains("@") }
             ?: user.phoneNumber?.takeIf { it.isNotBlank() }
             ?: "PayAlert User"
+
+        // Ensure Firebase user profile has displayName populated for UI screens (Home, Profile, Requests)
+        if (user.displayName.isNullOrBlank() && resolvedName != "PayAlert User") {
+            runCatching {
+                val updates = UserProfileChangeRequest.Builder()
+                    .setDisplayName(resolvedName)
+                    .build()
+                user.updateProfile(updates).await()
+            }
+        }
 
         val userDoc = User(
             uid = user.uid,
             displayName = resolvedName,
             email = resolvedEmail,
-            fcmToken = fcmToken
+            fcmToken = fcmToken,
+            notificationPreferences = NotificationPreferences()
         )
-        supabaseClient.upsertUser(userDoc)
+        runCatching { supabaseClient.upsertUser(userDoc) }
+    }
+
+    private suspend fun finalizeOAuthResult(result: AuthResult): FirebaseUser {
+        val user = result.user ?: throw IllegalStateException("Provider sign-in failed")
+        val profile = result.additionalUserInfo?.profile
+        val profileEmail = extractProfileString(
+            profile,
+            "email",
+            "mail",
+            "userPrincipalName",
+            "upn",
+            "preferred_username"
+        ).orEmpty()
+        val profileName = extractProfileString(
+            profile,
+            "displayName",
+            "name",
+            "given_name"
+        )
+        syncUserToSupabase(
+            user = user,
+            fallbackIdentifier = profileEmail,
+            fallbackName = profileName
+        )
+        return user
     }
 
     suspend fun register(name: String, email: String, pass: String): Result<FirebaseUser> {
         return try {
-            val result = auth.createUserWithEmailAndPassword(email.trim(), pass).await()
+            val cleanName = name.trim()
+            val cleanEmail = email.trim()
+            val result = auth.createUserWithEmailAndPassword(cleanEmail, pass).await()
             val user = result.user ?: throw IllegalStateException("User creation failed")
 
-            // Update display name in Auth
-            val profileUpdates = UserProfileChangeRequest.Builder()
-                .setDisplayName(name.trim())
-                .build()
-            user.updateProfile(profileUpdates).await()
+            // Update display name in Firebase Auth without failing already-created accounts on transient glitches
+            runCatching {
+                val profileUpdates = UserProfileChangeRequest.Builder()
+                    .setDisplayName(cleanName)
+                    .build()
+                user.updateProfile(profileUpdates).await()
+            }
 
-            // Save user profile in Supabase
-            val fcmToken = runCatching { messaging.token.await() }.getOrNull()
-            val userDoc = User(
-                uid = user.uid,
-                displayName = name.trim(),
-                email = email.trim(),
-                fcmToken = fcmToken,
-                notificationPreferences = NotificationPreferences()
+            syncUserToSupabase(
+                user = user,
+                fallbackIdentifier = cleanEmail,
+                fallbackName = cleanName
             )
-            supabaseClient.upsertUser(userDoc)
 
             Result.success(user)
         } catch (e: Exception) {
@@ -88,9 +152,24 @@ class AuthRepository(
 
     suspend fun signIn(email: String, pass: String): Result<FirebaseUser> {
         return try {
-            val result = auth.signInWithEmailAndPassword(email.trim(), pass).await()
+            val cleanEmail = email.trim()
+            val result = auth.signInWithEmailAndPassword(cleanEmail, pass).await()
             val user = result.user ?: throw IllegalStateException("Sign in failed")
-            syncUserToSupabase(user, email.trim())
+            syncUserToSupabase(user, fallbackIdentifier = cleanEmail)
+            Result.success(user)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Completes Firebase sign-in or account creation using a native Google Sign-In ID token.
+     */
+    suspend fun signInWithGoogleIdToken(idToken: String): Result<FirebaseUser> {
+        return try {
+            val credential = GoogleAuthProvider.getCredential(idToken, null)
+            val result = auth.signInWithCredential(credential).await()
+            val user = finalizeOAuthResult(result)
             Result.success(user)
         } catch (e: Exception) {
             Result.failure(e)
@@ -123,7 +202,7 @@ class AuthRepository(
                         val user = result.user
                         if (user != null) {
                             CoroutineScope(Dispatchers.IO).launch {
-                                runCatching { syncUserToSupabase(user, e164Phone) }
+                                runCatching { syncUserToSupabase(user, fallbackIdentifier = e164Phone) }
                             }
                             onAutoVerified(user)
                         } else {
@@ -131,12 +210,12 @@ class AuthRepository(
                         }
                     }
                     .addOnFailureListener { ex ->
-                        onFailure(ex.localizedMessage ?: "Failed to sign in with mobile number")
+                        onFailure(formatAuthError(ex, "Failed to sign in with mobile number"))
                     }
             }
 
             override fun onVerificationFailed(e: FirebaseException) {
-                onFailure(e.localizedMessage ?: "Mobile verification failed")
+                onFailure(formatAuthError(e, "Mobile verification failed"))
             }
 
             override fun onCodeSent(
@@ -176,7 +255,8 @@ class AuthRepository(
     }
 
     /**
-     * Federated OAuth sign-in supporting Google ("google.com") and Microsoft / Outlook ("microsoft.com").
+     * Federated OAuth sign-in / account creation supporting Microsoft / Outlook ("microsoft.com")
+     * and web OAuth fallback for Google ("google.com").
      */
     suspend fun signInWithOAuthProvider(providerId: String, activity: Activity): Result<FirebaseUser> {
         return try {
@@ -187,16 +267,82 @@ class AuthRepository(
                 val builder = OAuthProvider.newBuilder(providerId).apply {
                     addCustomParameter("prompt", "select_account")
                     if (providerId == "microsoft.com") {
-                        setScopes(listOf("User.Read", "email", "profile"))
+                        addCustomParameter("tenant", "common")
+                        setScopes(listOf("openid", "profile", "email", "User.Read"))
+                    } else if (providerId == "google.com") {
+                        setScopes(listOf("email", "profile"))
                     }
                 }
                 auth.startActivityForSignInWithProvider(activity, builder.build()).await()
             }
-            val user = result.user ?: throw IllegalStateException("Provider sign in failed")
-            syncUserToSupabase(user)
+            val user = finalizeOAuthResult(result)
             Result.success(user)
         } catch (e: Exception) {
             Result.failure(e)
+        }
+    }
+
+    /**
+     * Recovers an in-flight federated OAuth result if Android recreated MainActivity
+     * while the browser Custom Tab was open.
+     */
+    suspend fun checkPendingOAuthResult(): Result<FirebaseUser?> {
+        val pendingTask = auth.pendingAuthResult ?: return Result.success(null)
+        return try {
+            val result = pendingTask.await()
+            val user = finalizeOAuthResult(result)
+            Result.success(user)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    fun formatAuthError(throwable: Throwable?, defaultMessage: String): String {
+        if (throwable == null) return defaultMessage
+        if (throwable is ActivityNotFoundException) {
+            return "No compatible browser found. Please enable Chrome or a default browser for sign-in."
+        }
+        if (throwable is FirebaseNetworkException) {
+            return "Network connection error. Please check your internet connection and try again."
+        }
+        if (throwable is FirebaseAuthUserCollisionException) {
+            return when (throwable.errorCode) {
+                "ERROR_EMAIL_ALREADY_IN_USE" ->
+                    "An account with this email already exists. Try signing in instead."
+                "ERROR_ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL" ->
+                    "An account already exists with this email using a different sign-in method. Sign in with that method first."
+                else -> throwable.localizedMessage ?: defaultMessage
+            }
+        }
+        if (throwable is FirebaseAuthException) {
+            when (throwable.errorCode) {
+                "ERROR_OPERATION_NOT_ALLOWED" ->
+                    return "This sign-in provider is not enabled yet in Firebase Console → Authentication → Sign-in method."
+                "ERROR_INVALID_EMAIL" ->
+                    return "Please enter a valid email address."
+                "ERROR_WEAK_PASSWORD" ->
+                    return "Password is too weak. Please use at least 6 characters."
+                "ERROR_USER_DISABLED" ->
+                    return "This account has been disabled."
+                "ERROR_USER_NOT_FOUND", "ERROR_WRONG_PASSWORD", "ERROR_INVALID_CREDENTIAL" ->
+                    return "Invalid credentials. Please check your details and try again."
+            }
+        }
+
+        val raw = throwable.localizedMessage ?: defaultMessage
+        return when {
+            raw.contains("OPERATION_NOT_ALLOWED", ignoreCase = true) ||
+                raw.contains("provider is disabled", ignoreCase = true) ->
+                "This sign-in provider is disabled in Firebase Console → Authentication → Sign-in method."
+            raw.contains("certificate hash", ignoreCase = true) ->
+                "App signing SHA-1 fingerprint is missing in Firebase Console Project Settings for this build."
+            raw.contains("canceled", ignoreCase = true) ||
+                raw.contains("cancelled", ignoreCase = true) ->
+                "Sign-in was canceled."
+            raw.contains("redirect_uri", ignoreCase = true) ||
+                raw.contains("AADSTS", ignoreCase = true) ->
+                "Outlook OAuth configuration mismatch. Verify Firebase callback URL in Microsoft Entra / Azure Portal."
+            else -> raw
         }
     }
 

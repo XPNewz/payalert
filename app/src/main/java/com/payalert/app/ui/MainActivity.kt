@@ -22,6 +22,7 @@ import com.payalert.app.ui.navigation.PayAlertNavHost
 import com.payalert.app.ui.navigation.Screen
 import com.payalert.app.ui.theme.PayAlertTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -51,22 +52,28 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        val currentUser = authRepository.currentUser
         val startDestination = Screen.Intro.route
 
-        // Start real-time incoming alert monitor & background service
-        if (currentUser != null) {
-            PaymentAlertService.start(this)
-            PaymentAlertManager.startMonitoring(this, currentUser.uid)
+        // Start real-time incoming alert monitor & background service whenever a user signs in or creates an account
+        lifecycleScope.launch {
+            authRepository.authStateFlow
+                .distinctUntilChangedBy { it?.uid }
+                .collect { user ->
+                    if (user != null) {
+                        PaymentAlertService.start(this@MainActivity)
+                        PaymentAlertManager.startMonitoring(this@MainActivity, user.uid)
 
-            // Ensure active FCM token is synced to Supabase profile
-            FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
-                if (task.isSuccessful && !task.result.isNullOrBlank()) {
-                    lifecycleScope.launch(Dispatchers.IO) {
-                        authRepository.updateFcmToken(currentUser.uid, task.result)
+                        FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
+                            if (task.isSuccessful && !task.result.isNullOrBlank()) {
+                                lifecycleScope.launch(Dispatchers.IO) {
+                                    authRepository.updateFcmToken(user.uid, task.result)
+                                }
+                            }
+                        }
+                    } else {
+                        PaymentAlertManager.stopMonitoring()
                     }
                 }
-            }
         }
 
         setContent {
