@@ -159,10 +159,10 @@ fun RequestDetailScreen(
                         }
                     }
 
-                    // Action Buttons depending on role & status
-                    if (isPayer && req.statusEnum in listOf(PaymentRequestStatus.PENDING, PaymentRequestStatus.APPROVED)) {
+                    // Re-open payment screen if payment was already initiated
+                    if (isPayer && req.statusEnum == PaymentRequestStatus.APPROVED) {
                         PrimaryButton(
-                            text = "Open Payment Screen",
+                            text = "Open Payment Screen Again",
                             icon = { Icon(Icons.Default.Payment, contentDescription = null, tint = Color.White) },
                             onClick = { onNavigateToPayment(req.requestId) }
                         )
@@ -215,7 +215,8 @@ fun RequestDetailScreen(
                     Spacer(modifier = Modifier.height(if (isPayer || req.isPaidOrDone || req.isRejected) 92.dp else 20.dp))
                 }
 
-                // Bottom Floating Action Buttons: 1. Mark as Paid, 2. Reject (Payer window only)
+                // Bottom Floating Action Buttons:
+                // Pending -> 1. Pay, 2. Reject; After payment done -> 1. Mark as Paid, 2. Reject (Payer window only)
                 if (isPayer || req.isPaidOrDone || req.isRejected) {
                     Box(
                         modifier = Modifier
@@ -225,68 +226,103 @@ fun RequestDetailScreen(
                             .padding(horizontal = 16.dp, vertical = 14.dp)
                     ) {
                         if (isPayer && !req.isPaidOrDone && !req.isRejected) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            // 1. Mark as Paid Floating Button
-                            Button(
-                                onClick = {
-                                    if (actionInProgress != null) return@Button
-                                    actionInProgress = "PAID"
-                                    scope.launch {
-                                        val res = paymentRepository.markAsPaid(req.requestId, currentUid, currentName)
-                                        actionInProgress = null
-                                        if (res.isSuccess) {
-                                            Toast.makeText(context, "Marked as Paid", Toast.LENGTH_SHORT).show()
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (req.statusEnum == PaymentRequestStatus.PENDING) {
+                                    // 1. Pay Floating Button
+                                    Button(
+                                        onClick = { onNavigateToPayment(req.requestId) },
+                                        enabled = actionInProgress == null,
+                                        shape = RoundedCornerShape(16.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = NavyPrimary,
+                                            contentColor = Color.White
+                                        ),
+                                        elevation = ButtonDefaults.buttonElevation(
+                                            defaultElevation = 8.dp,
+                                            pressedElevation = 10.dp
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(54.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Payment,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(19.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "Pay",
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                } else {
+                                    // 1. Mark as Paid Floating Button (shown after proceeding to pay)
+                                    Button(
+                                        onClick = {
+                                            if (actionInProgress != null) return@Button
+                                            actionInProgress = "PAID"
+                                            scope.launch {
+                                                val res = paymentRepository.markAsPaid(req.requestId, currentUid, currentName)
+                                                actionInProgress = null
+                                                if (res.isSuccess) {
+                                                    Toast.makeText(context, "Marked as Paid", Toast.LENGTH_SHORT).show()
+                                                } else {
+                                                    Toast.makeText(
+                                                        context,
+                                                        res.exceptionOrNull()?.localizedMessage ?: "Failed to update status",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                            }
+                                        },
+                                        enabled = actionInProgress == null,
+                                        shape = RoundedCornerShape(16.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = EmeraldAccent,
+                                            contentColor = Color.White,
+                                            disabledContainerColor = EmeraldAccent.copy(alpha = 0.6f)
+                                        ),
+                                        elevation = ButtonDefaults.buttonElevation(
+                                            defaultElevation = 8.dp,
+                                            pressedElevation = 10.dp
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(54.dp)
+                                    ) {
+                                        if (actionInProgress == "PAID") {
+                                            CircularProgressIndicator(
+                                                color = Color.White,
+                                                strokeWidth = 2.dp,
+                                                modifier = Modifier.size(20.dp)
+                                            )
                                         } else {
-                                            Toast.makeText(
-                                                context,
-                                                res.exceptionOrNull()?.localizedMessage ?: "Failed to update status",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
+                                            Icon(
+                                                imageVector = Icons.Default.CheckCircle,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(19.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = "Mark as Paid",
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1
+                                            )
                                         }
                                     }
-                                },
-                                enabled = actionInProgress == null,
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = EmeraldAccent,
-                                    contentColor = Color.White,
-                                    disabledContainerColor = EmeraldAccent.copy(alpha = 0.6f)
-                                ),
-                                elevation = ButtonDefaults.buttonElevation(
-                                    defaultElevation = 8.dp,
-                                    pressedElevation = 10.dp
-                                ),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(54.dp)
-                            ) {
-                                if (actionInProgress == "PAID") {
-                                    CircularProgressIndicator(
-                                        color = Color.White,
-                                        strokeWidth = 2.dp,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Default.CheckCircle,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = "Mark as Paid",
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1
-                                    )
                                 }
-                            }
 
                             // 2. Reject Floating Button
                             Button(

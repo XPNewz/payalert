@@ -36,6 +36,8 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -493,6 +495,11 @@ fun PayerPaymentScreen(
                                             OutlinedButton(
                                                 onClick = {
                                                     copyToClipboard("Merchant UPI ID", req.merchantUpiId, "UPI ID copied!")
+                                                    if (req.statusEnum == PaymentRequestStatus.PENDING) {
+                                                        scope.launch {
+                                                            paymentRepository.approveRequest(requestId, currentUid, currentName)
+                                                        }
+                                                    }
                                                 },
                                                 shape = RoundedCornerShape(8.dp),
                                                 border = androidx.compose.foundation.BorderStroke(1.dp, CardBorder),
@@ -515,6 +522,39 @@ fun PayerPaymentScreen(
                                         }
                                     }
                                 }
+                            }
+                        }
+
+                        // Mark as Paid button appears once payment has been initiated / completed
+                        if (req.statusEnum == PaymentRequestStatus.APPROVED) {
+                            Button(
+                                onClick = {
+                                    if (isActionInProgress) return@Button
+                                    isActionInProgress = true
+                                    scope.launch {
+                                        val res = paymentRepository.markAsPaid(req.requestId, currentUid, currentName)
+                                        isActionInProgress = false
+                                        if (res.isSuccess) {
+                                            Toast.makeText(context, "Marked as Paid", Toast.LENGTH_SHORT).show()
+                                            onBack()
+                                        } else {
+                                            errorMessage = res.exceptionOrNull()?.localizedMessage ?: "Failed to mark as paid"
+                                        }
+                                    }
+                                },
+                                enabled = !isActionInProgress,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = EmeraldAccent,
+                                    contentColor = Color.White
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp)
+                            ) {
+                                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color.White)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("MARK AS PAID", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             }
                         }
 
@@ -547,10 +587,41 @@ fun PayerPaymentScreen(
                         )
                     } else if (req.statusEnum == PaymentRequestStatus.PROOF_SUBMITTED) {
                         InfoNotice(
-                            message = "Payment proof screenshot has been submitted and is awaiting confirmation by the requester.",
+                            message = "Payment proof screenshot has been submitted. You can confirm and mark it as Paid below.",
                             bgColor = Color(0x2E3B82F6),
                             textColor = CyanLaser
                         )
+                        if (isPayer) {
+                            Button(
+                                onClick = {
+                                    if (isActionInProgress) return@Button
+                                    isActionInProgress = true
+                                    scope.launch {
+                                        val res = paymentRepository.markAsPaid(req.requestId, currentUid, currentName)
+                                        isActionInProgress = false
+                                        if (res.isSuccess) {
+                                            Toast.makeText(context, "Marked as Paid", Toast.LENGTH_SHORT).show()
+                                            onBack()
+                                        } else {
+                                            errorMessage = res.exceptionOrNull()?.localizedMessage ?: "Failed to mark as paid"
+                                        }
+                                    }
+                                },
+                                enabled = !isActionInProgress,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = EmeraldAccent,
+                                    contentColor = Color.White
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp)
+                            ) {
+                                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color.White)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("MARK AS PAID", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            }
+                        }
                     } else if (req.statusEnum == PaymentRequestStatus.VERIFIED_PAID) {
                         InfoNotice(
                             message = "Payment has been verified with the merchant and marked as Paid.",
@@ -605,7 +676,7 @@ fun PayerPaymentScreen(
                                     )
                                 }
                                 Text(
-                                    text = "Your payment status has been recorded. You can optionally upload a confirmation screenshot for group records.",
+                                    text = "You can mark this request as Paid now or upload a confirmation screenshot.",
                                     fontSize = 12.sp,
                                     textAlign = TextAlign.Center,
                                     color = TextMuted
@@ -613,17 +684,37 @@ fun PayerPaymentScreen(
                             }
                         },
                         confirmButton = {
-                            PrimaryButton(
-                                text = "UPLOAD PROOF (OPTIONAL)",
+                            Button(
                                 onClick = {
                                     paymentSuccessResult = null
-                                    onNavigateToUploadProof(req.requestId)
-                                }
-                            )
+                                    scope.launch {
+                                        val paidRes = paymentRepository.markAsPaid(req.requestId, currentUid, currentName)
+                                        if (paidRes.isSuccess) {
+                                            Toast.makeText(context, "Marked as Paid", Toast.LENGTH_SHORT).show()
+                                            onBack()
+                                        }
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = EmeraldAccent,
+                                    contentColor = Color.White
+                                ),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text("MARK AS PAID", fontWeight = FontWeight.Bold)
+                            }
                         },
                         dismissButton = {
-                            TextButton(onClick = { paymentSuccessResult = null; onBack() }) {
-                                Text("DONE", fontWeight = FontWeight.Bold, color = CyanLaser)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                TextButton(onClick = {
+                                    paymentSuccessResult = null
+                                    onNavigateToUploadProof(req.requestId)
+                                }) {
+                                    Text("UPLOAD PROOF", fontWeight = FontWeight.SemiBold, color = CyanLaser)
+                                }
+                                TextButton(onClick = { paymentSuccessResult = null; onBack() }) {
+                                    Text("DONE", fontWeight = FontWeight.Bold, color = TextMuted)
+                                }
                             }
                         }
                     )

@@ -1,5 +1,6 @@
 package com.payalert.app.ui.screens.home
 
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -8,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,14 +32,19 @@ import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Payment
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -45,7 +52,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +66,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,6 +84,7 @@ import com.payalert.app.ui.theme.OceanBlueSurface
 import com.payalert.app.ui.theme.TextMuted
 import com.payalert.app.ui.theme.TextPrimary
 import com.payalert.app.ui.theme.TextSecondary
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -103,8 +114,11 @@ fun HomeScreen(
     onNavigateToRequestDetail: (requestId: String) -> Unit,
     onNavigateToPayerPayment: (requestId: String) -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val currentUser = authRepository.currentUser
     val userUid = currentUser?.uid ?: ""
+    val currentFullName = currentUser?.displayName?.takeIf { it.isNotBlank() } ?: "Member"
     val userName = remember(currentUser) {
         val name = currentUser?.displayName?.trim()
         if (!name.isNullOrBlank()) {
@@ -117,6 +131,7 @@ fun HomeScreen(
     val userGroups by groupRepository.getUserGroupsFlow(userUid).collectAsState(initial = emptyList())
     val allRequests by paymentRepository.getUserAllRequestsFlow(userUid).collectAsState(initial = emptyList())
     var selectedNavTab by remember { mutableIntStateOf(0) }
+    var busyRequestId by remember { mutableStateOf<String?>(null) }
 
     val pendingForMe = remember(allRequests, userUid) {
         allRequests.filter { it.selectedPayerUid == userUid && it.isPendingActive }
@@ -125,12 +140,54 @@ fun HomeScreen(
         allRequests.filter { it.isPendingActive }
     }
     val activePendingCount = activePendingRequests.size
+    // Rejected requests disappear from Home page immediately while remaining visible on Requests page
     val recentActivityRequests = remember(allRequests) {
-        allRequests.take(15)
+        allRequests.filter { !it.isRejected }.take(15)
     }
     val activityDateFormat = remember { SimpleDateFormat("MMM d, h:mm a", Locale.getDefault()) }
 
     val firstGroupId = userGroups.firstOrNull()?.groupId ?: ""
+
+    fun handleMarkAsPaid(req: PaymentRequest) {
+        if (busyRequestId != null) return
+        busyRequestId = req.requestId
+        scope.launch {
+            val res = paymentRepository.markAsPaid(req.requestId, userUid, currentFullName)
+            busyRequestId = null
+            if (res.isSuccess) {
+                Toast.makeText(context, "Marked as Paid", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(
+                    context,
+                    res.exceptionOrNull()?.localizedMessage ?: "Failed to update status",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    fun handleReject(req: PaymentRequest) {
+        if (busyRequestId != null) return
+        busyRequestId = req.requestId
+        scope.launch {
+            val res = paymentRepository.rejectRequest(
+                requestId = req.requestId,
+                payerUid = userUid,
+                payerName = currentFullName,
+                reason = "Rejected from home screen"
+            )
+            busyRequestId = null
+            if (res.isSuccess) {
+                Toast.makeText(context, "Request Rejected", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(
+                    context,
+                    res.exceptionOrNull()?.localizedMessage ?: "Failed to reject request",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -474,10 +531,13 @@ fun HomeScreen(
                         ?: userGroups.firstOrNull { it.groupId == req.groupId }?.groupName
                         ?: "Group"
                     val formattedTime = req.createdAt?.let { activityDateFormat.format(it) } ?: "Just now"
+                    val isPayer = userUid.isNotBlank() && req.selectedPayerUid == userUid
                     ActivityItemCard(
                         avatarText = req.requesterName.take(1).uppercase().ifBlank { "U" },
                         groupName = reqGroupName,
                         status = req.statusEnum,
+                        isPayer = isPayer,
+                        isActionLoading = busyRequestId == req.requestId,
                         title = if (req.requesterUid == userUid) {
                             "To ${req.merchantName.ifBlank { req.selectedPayerName }}"
                         } else {
@@ -485,6 +545,9 @@ fun HomeScreen(
                         },
                         subtitle = "₹${req.amount.toInt()} • ${req.description.ifBlank { "Payment Request" }}",
                         time = formattedTime,
+                        onPayClick = { onNavigateToPayerPayment(req.requestId) },
+                        onMarkAsPaidClick = { handleMarkAsPaid(req) },
+                        onRejectClick = { handleReject(req) },
                         onClick = { onNavigateToRequestDetail(req.requestId) }
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -533,7 +596,7 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.height(10.dp))
             }
 
-            // 5. ACTIVITY LIST CARDS (Live real-time data)
+            // 5. ACTIVITY LIST CARDS (Live real-time data, rejected items omitted from Home)
             if (recentActivityRequests.isNotEmpty()) {
                 items(
                     count = recentActivityRequests.size,
@@ -544,13 +607,19 @@ fun HomeScreen(
                         ?: userGroups.firstOrNull { it.groupId == req.groupId }?.groupName
                         ?: "Group"
                     val formattedTime = req.createdAt?.let { activityDateFormat.format(it) } ?: "Recent"
+                    val isPayer = userUid.isNotBlank() && req.selectedPayerUid == userUid
                     ActivityItemCard(
                         avatarText = req.requesterName.take(1).uppercase().ifBlank { "U" },
                         groupName = reqGroupName,
                         status = req.statusEnum,
+                        isPayer = isPayer,
+                        isActionLoading = busyRequestId == req.requestId,
                         title = if (req.requesterUid == userUid) "Payment to ${req.merchantName.ifBlank { req.selectedPayerName }}" else req.requesterName,
                         subtitle = "₹${req.amount.toInt()} • ${req.description.ifBlank { "Payment Request" }}",
                         time = formattedTime,
+                        onPayClick = { onNavigateToPayerPayment(req.requestId) },
+                        onMarkAsPaidClick = { handleMarkAsPaid(req) },
+                        onRejectClick = { handleReject(req) },
                         onClick = { onNavigateToRequestDetail(req.requestId) }
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -658,15 +727,26 @@ fun ActivityItemCard(
     avatarText: String = "",
     groupName: String = "",
     status: PaymentRequestStatus = PaymentRequestStatus.PENDING,
+    isPayer: Boolean = false,
+    isActionLoading: Boolean = false,
     isGroupIcon: Boolean = false,
     title: String,
     subtitle: String,
     time: String,
+    onPayClick: (() -> Unit)? = null,
+    onMarkAsPaidClick: (() -> Unit)? = null,
+    onRejectClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val isPaid = status == PaymentRequestStatus.VERIFIED_PAID
     val isRejected = status == PaymentRequestStatus.REJECTED || status == PaymentRequestStatus.PAYMENT_FAILED
     val isProofSent = status == PaymentRequestStatus.PROOF_SUBMITTED
+    val isPaymentInitiated = status == PaymentRequestStatus.APPROVED
+    val showPayerButtons = isPayer && (
+        status == PaymentRequestStatus.PENDING ||
+            status == PaymentRequestStatus.APPROVED ||
+            status == PaymentRequestStatus.PROOF_SUBMITTED
+        )
 
     Card(
         shape = RoundedCornerShape(18.dp),
@@ -677,198 +757,299 @@ fun ActivityItemCard(
             .padding(horizontal = 20.dp)
             .clickable { onClick() }
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Avatar
-            when {
-                isGroupIcon -> {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFFEDE9FE))
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Group,
-                            contentDescription = null,
-                            tint = Color(0xFF7C3AED),
-                            modifier = Modifier.size(22.dp)
-                        )
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 14.dp,
+                        bottom = if (showPayerButtons) 10.dp else 14.dp
+                    ),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Avatar
+                when {
+                    isGroupIcon -> {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFEDE9FE))
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Group,
+                                contentDescription = null,
+                                tint = Color(0xFF7C3AED),
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                    isPaid -> {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF22C55E))
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+                    isRejected -> {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFFEE2E2))
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = null,
+                                tint = Color(0xFFDC2626),
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                    else -> {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFDBEAFE))
+                        ) {
+                            Text(
+                                text = avatarText.ifBlank { "S" },
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = OceanBlue
+                            )
+                        }
                     }
                 }
-                isPaid -> {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF22C55E))
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(24.dp)
+
+                Spacer(modifier = Modifier.width(14.dp))
+
+                // Details Column
+                Column(modifier = Modifier.weight(1f)) {
+                    if (groupName.isNotBlank()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(Color(0xFFEEF4FF))
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Group,
+                                contentDescription = null,
+                                tint = OceanBlue,
+                                modifier = Modifier.size(10.dp)
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(
+                                text = groupName,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = OceanBlue,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(3.dp))
+                    }
+                    Text(
+                        text = title,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF0F172A),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = subtitle,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = Color(0xFF64748B),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                // Status Pill + Timestamp Column
+                Column(horizontalAlignment = Alignment.End) {
+                    val (pillBg, pillColor, pillText, pillIcon) = when {
+                        isPaid -> Quadruple(
+                            Color(0xFFDCFCE7),
+                            Color(0xFF16A34A),
+                            "Paid",
+                            Icons.Default.CheckCircle
+                        )
+                        isRejected -> Quadruple(
+                            Color(0xFFFEE2E2),
+                            Color(0xFFDC2626),
+                            "Rejected",
+                            Icons.Default.Close
+                        )
+                        isProofSent -> Quadruple(
+                            Color(0xFFEDE9FE),
+                            Color(0xFF7C3AED),
+                            "Proof Sent",
+                            Icons.Default.CheckCircle
+                        )
+                        isPaymentInitiated -> Quadruple(
+                            Color(0xFFEBF2FE),
+                            OceanBlue,
+                            "Paid? Confirm",
+                            Icons.Default.Schedule
+                        )
+                        status == PaymentRequestStatus.EXPIRED -> Quadruple(
+                            Color(0xFFF1F5F9),
+                            Color(0xFF64748B),
+                            "Expired",
+                            Icons.Default.Schedule
+                        )
+                        else -> Quadruple(
+                            Color(0xFFEBF2FE),
+                            OceanBlue,
+                            "Pending",
+                            Icons.Default.Schedule
                         )
                     }
-                }
-                isRejected -> {
+
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFFFEE2E2))
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(pillBg)
+                            .padding(horizontal = 9.dp, vertical = 4.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = pillIcon,
+                                contentDescription = null,
+                                tint = pillColor,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = pillText,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = pillColor
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Text(
+                        text = time,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = Color(0xFF94A3B8)
+                    )
+                }
+            }
+
+            // Bottom Payer Action Buttons (1. Pay / Mark as Paid, 2. Reject)
+            if (showPayerButtons) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (status == PaymentRequestStatus.PENDING) {
+                        Button(
+                            onClick = { onPayClick?.invoke() },
+                            enabled = !isActionLoading,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = OceanBlue,
+                                contentColor = Color.White
+                            ),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(40.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Payment,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Pay", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
+                    } else {
+                        Button(
+                            onClick = { onMarkAsPaidClick?.invoke() },
+                            enabled = !isActionLoading,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF16A34A),
+                                contentColor = Color.White
+                            ),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(40.dp)
+                        ) {
+                            if (isActionLoading) {
+                                CircularProgressIndicator(
+                                    color = Color.White,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Mark as Paid", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = { onRejectClick?.invoke() },
+                        enabled = !isActionLoading,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, Color(0xFFFCA5A5)),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = Color(0xFFFEF2F2),
+                            contentColor = Color(0xFFDC2626)
+                        ),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(40.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = null,
-                            tint = Color(0xFFDC2626),
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(16.dp)
                         )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Reject", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
                 }
-                else -> {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFFDBEAFE))
-                    ) {
-                        Text(
-                            text = avatarText.ifBlank { "S" },
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = OceanBlue
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.width(14.dp))
-
-            // Details Column
-            Column(modifier = Modifier.weight(1f)) {
-                if (groupName.isNotBlank()) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color(0xFFEEF4FF))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Group,
-                            contentDescription = null,
-                            tint = OceanBlue,
-                            modifier = Modifier.size(10.dp)
-                        )
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Text(
-                            text = groupName,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = OceanBlue,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(3.dp))
-                }
-                Text(
-                    text = title,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0F172A),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Normal,
-                    color = Color(0xFF64748B),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            // Status Pill + Timestamp Column
-            Column(horizontalAlignment = Alignment.End) {
-                val (pillBg, pillColor, pillText, pillIcon) = when {
-                    isPaid -> Quadruple(
-                        Color(0xFFDCFCE7),
-                        Color(0xFF16A34A),
-                        "Paid",
-                        Icons.Default.CheckCircle
-                    )
-                    isRejected -> Quadruple(
-                        Color(0xFFFEE2E2),
-                        Color(0xFFDC2626),
-                        "Rejected",
-                        Icons.Default.Close
-                    )
-                    isProofSent -> Quadruple(
-                        Color(0xFFEDE9FE),
-                        Color(0xFF7C3AED),
-                        "Proof Sent",
-                        Icons.Default.CheckCircle
-                    )
-                    status == PaymentRequestStatus.EXPIRED -> Quadruple(
-                        Color(0xFFF1F5F9),
-                        Color(0xFF64748B),
-                        "Expired",
-                        Icons.Default.Schedule
-                    )
-                    else -> Quadruple(
-                        Color(0xFFEBF2FE),
-                        OceanBlue,
-                        "Pending",
-                        Icons.Default.Schedule
-                    )
-                }
-
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(pillBg)
-                        .padding(horizontal = 9.dp, vertical = 4.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = pillIcon,
-                            contentDescription = null,
-                            tint = pillColor,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = pillText,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = pillColor
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Text(
-                    text = time,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Normal,
-                    color = Color(0xFF94A3B8)
-                )
             }
         }
     }

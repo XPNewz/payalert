@@ -1,5 +1,6 @@
 package com.payalert.app.ui.screens.request
 
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,12 +24,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.CallReceived
 import androidx.compose.material.icons.filled.CallMade
+import androidx.compose.material.icons.filled.CallReceived
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.HourglassTop
+import androidx.compose.material.icons.filled.Payment
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Storefront
@@ -36,6 +39,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -46,18 +50,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.payalert.app.data.repository.GroupRepository
 import com.payalert.app.data.model.PaymentRequest
 import com.payalert.app.data.model.PaymentRequestStatus
 import com.payalert.app.data.repository.AuthRepository
+import com.payalert.app.data.repository.GroupRepository
 import com.payalert.app.data.repository.PaymentRepository
 import com.payalert.app.ui.screens.home.PayAlertBottomNavigation
 import com.payalert.app.ui.theme.DiscordBlue
@@ -65,6 +71,7 @@ import com.payalert.app.ui.theme.OceanBlue
 import com.payalert.app.ui.theme.TextMuted
 import com.payalert.app.ui.theme.TextPrimary
 import com.payalert.app.ui.theme.TextSecondary
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -86,9 +93,14 @@ fun RequestsScreen(
     onNavigateToRequestDetail: (String) -> Unit,
     onNavigateToProofDetail: (String) -> Unit
 ) {
-    val currentUid = authRepository.currentUser?.uid ?: ""
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val currentUser = authRepository.currentUser
+    val currentUid = currentUser?.uid ?: ""
+    val currentName = currentUser?.displayName?.takeIf { it.isNotBlank() } ?: "Payer"
     val allRequests by paymentRepository.getUserAllRequestsFlow(currentUid).collectAsState(initial = emptyList())
     val userGroups by groupRepository.getUserGroupsFlow(currentUid).collectAsState(initial = emptyList())
+    var busyRequestId by remember { mutableStateOf<String?>(null) }
 
     // Tabs: 0 -> All, 1 -> Received (To Pay), 2 -> Sent (Requested)
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -367,8 +379,39 @@ fun RequestsScreen(
                         request = req,
                         groupName = reqGroupName,
                         currentUid = currentUid,
+                        isActionLoading = busyRequestId == req.requestId,
                         onPayNow = { onNavigateToPayerPayment(req.requestId) },
-                        onUploadProof = { onNavigateToUploadProof(req.requestId) },
+                        onMarkAsPaid = {
+                            if (busyRequestId != null) return@RequestCardHub
+                            busyRequestId = req.requestId
+                            scope.launch {
+                                val res = paymentRepository.markAsPaid(req.requestId, currentUid, currentName)
+                                busyRequestId = null
+                                Toast.makeText(
+                                    context,
+                                    if (res.isSuccess) "Marked as Paid" else (res.exceptionOrNull()?.localizedMessage ?: "Failed to update"),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        },
+                        onReject = {
+                            if (busyRequestId != null) return@RequestCardHub
+                            busyRequestId = req.requestId
+                            scope.launch {
+                                val res = paymentRepository.rejectRequest(
+                                    requestId = req.requestId,
+                                    payerUid = currentUid,
+                                    payerName = currentName,
+                                    reason = "Rejected from requests page"
+                                )
+                                busyRequestId = null
+                                Toast.makeText(
+                                    context,
+                                    if (res.isSuccess) "Request Rejected" else (res.exceptionOrNull()?.localizedMessage ?: "Failed to reject"),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        },
                         onViewDetails = { onNavigateToRequestDetail(req.requestId) },
                         onVerifyProof = { onNavigateToProofDetail(req.requestId) }
                     )
@@ -410,15 +453,18 @@ fun RequestCardHub(
     request: PaymentRequest,
     groupName: String = "",
     currentUid: String,
+    isActionLoading: Boolean = false,
     onPayNow: () -> Unit,
-    onUploadProof: () -> Unit,
+    onMarkAsPaid: () -> Unit,
+    onReject: () -> Unit,
     onViewDetails: () -> Unit,
     onVerifyProof: () -> Unit
 ) {
-    val isReceived = request.selectedPayerUid == currentUid
+    val isReceived = currentUid.isNotBlank() && request.selectedPayerUid == currentUid
     val isCompleted = request.isPaidOrDone
     val isRejected = request.isRejected
     val isProofSubmitted = request.statusEnum == PaymentRequestStatus.PROOF_SUBMITTED
+    val isPaymentInitiated = request.statusEnum == PaymentRequestStatus.APPROVED
     val isPending = request.isPendingActive
     val displayGroupName = groupName.ifBlank { request.groupName.ifBlank { "Group" } }
 
@@ -556,7 +602,7 @@ fun RequestCardHub(
                                     .padding(horizontal = 8.dp, vertical = 3.dp)
                             ) {
                                 Text(
-                                    text = "Completed",
+                                    text = "Paid",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color(0xFF16A34A)
@@ -575,6 +621,21 @@ fun RequestCardHub(
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color(0xFF7C3AED)
+                                )
+                            }
+                        }
+                        isPaymentInitiated -> {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color(0xFFEBF2FE))
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                            ) {
+                                Text(
+                                    text = "Paid? Confirm",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = OceanBlue
                                 )
                             }
                         }
@@ -627,29 +688,79 @@ fun RequestCardHub(
                 }
             }
 
-            // Action Buttons
-            if (isReceived && isPending) {
+            // Action Buttons (Payer only for Pay / Mark as Paid / Reject)
+            if (isReceived && (isPending || isProofSubmitted)) {
                 Spacer(modifier = Modifier.height(14.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Button(
-                        onClick = onPayNow,
-                        colors = ButtonDefaults.buttonColors(containerColor = OceanBlue),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Pay Now", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    if (request.statusEnum == PaymentRequestStatus.PENDING) {
+                        Button(
+                            onClick = onPayNow,
+                            enabled = !isActionLoading,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = OceanBlue,
+                                contentColor = Color.White
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Payment,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Pay", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
+                    } else {
+                        Button(
+                            onClick = onMarkAsPaid,
+                            enabled = !isActionLoading,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF16A34A),
+                                contentColor = Color.White
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            if (isActionLoading) {
+                                CircularProgressIndicator(
+                                    color = Color.White,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Mark as Paid", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
+                        }
                     }
 
                     OutlinedButton(
-                        onClick = onUploadProof,
+                        onClick = onReject,
+                        enabled = !isActionLoading,
                         shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, OceanBlue),
+                        border = BorderStroke(1.dp, Color(0xFFFCA5A5)),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = Color(0xFFFEF2F2),
+                            contentColor = Color(0xFFDC2626)
+                        ),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Upload Proof", color = OceanBlue, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Reject", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
                 }
             } else if (!isReceived && isProofSubmitted) {
