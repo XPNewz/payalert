@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "873257966360-p6uu32lotrb7nad75t9dj3lbg8rb5fid.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.payalert.app.debug",
+            "certificate_hash": "da39a3ee5e6b4b0d3255bfef95601890afd80709"
+          }
+        },
+        {
           "client_id": "873257966360-s7g71kl38vpqe0iakggungeu9ndjn9l3.apps.googleusercontent.com",
           "client_type": 3
         }
