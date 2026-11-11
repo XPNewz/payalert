@@ -12,7 +12,12 @@
           "package_name": "com.payalert.app.debug"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "873257966360-s7g71kl38vpqe0iakggungeu9ndjn9l3.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyADHdGXt6xxuwnqG_NA2NsWWw9IQZXR1fY"
@@ -20,7 +25,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "873257966360-s7g71kl38vpqe0iakggungeu9ndjn9l3.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     },
@@ -31,7 +41,12 @@
           "package_name": "com.payalert.app"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "873257966360-s7g71kl38vpqe0iakggungeu9ndjn9l3.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyADHdGXt6xxuwnqG_NA2NsWWw9IQZXR1fY"
@@ -39,7 +54,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "873257966360-s7g71kl38vpqe0iakggungeu9ndjn9l3.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
