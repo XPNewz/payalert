@@ -186,6 +186,8 @@ fun PayAlertNavHost(
                 onNavigateToRequests = { navController.navigate(Screen.Requests.createRoute("ALL")) },
                 onNavigateToPendingRequests = { navController.navigate(Screen.Requests.createRoute("PENDING")) },
                 onNavigateToGroups = { navController.navigate(Screen.Groups.route) },
+                onNavigateToCreateGroup = { navController.navigate(Screen.CreateGroup.route) },
+                onNavigateToJoinGroup = { navController.navigate(Screen.JoinGroup.route) },
                 onNavigateToHistory = { navController.navigate(Screen.History.route) },
                 onNavigateToProfile = { navController.navigate(Screen.Profile.route) },
                 onNavigateToRequestDetail = { requestId -> navController.navigate(Screen.RequestDetail.createRoute(requestId)) },

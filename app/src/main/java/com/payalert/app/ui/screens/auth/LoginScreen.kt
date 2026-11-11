@@ -114,14 +114,12 @@ fun LoginScreen(
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
 
-    // Manual override toggle or smart detection between Email and Mobile OTP
-    var forcePhoneMode by remember { mutableStateOf<Boolean?>(null) }
-    val detectedPhone = remember(identifier) {
+    // Automatic detection between Email (+ password) and Mobile Number (+ OTP)
+    val isPhoneMode = remember(identifier) {
         val trimmed = identifier.trim().replace(" ", "").replace("-", "")
         trimmed.isNotEmpty() && !trimmed.contains("@") &&
             trimmed.removePrefix("+").let { it.isNotEmpty() && it.all { ch -> ch.isDigit() } }
     }
-    val isPhoneMode = forcePhoneMode ?: detectedPhone
 
     // Phone OTP state
     var verificationId by remember { mutableStateOf<String?>(null) }
@@ -298,54 +296,23 @@ fun LoginScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(22.dp)) {
-                    // Header + Direct Mode Selector Pill (Email or Mobile No.)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                text = "Direct Login",
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = TextPrimary
-                            )
-                            Text(
-                                text = if (isPhoneMode) "Use your mobile number & OTP" else "Use your email & password",
-                                fontSize = 12.sp,
-                                color = TextMuted
-                            )
-                        }
-
-                        // Compact mode switch pills
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(SurfaceMuted)
-                                .border(1.dp, CardBorder, RoundedCornerShape(12.dp))
-                                .padding(3.dp),
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            ModeChip(
-                                label = "Email",
-                                selected = !isPhoneMode,
-                                onClick = {
-                                    forcePhoneMode = false
-                                    verificationId = null
-                                    otpCode = ""
-                                    errorMessage = null
-                                }
-                            )
-                            ModeChip(
-                                label = "Mobile",
-                                selected = isPhoneMode,
-                                onClick = {
-                                    forcePhoneMode = true
-                                    errorMessage = null
-                                }
-                            )
-                        }
+                    // Card Header (no manual switch — user simply enters email or phone number)
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = "Direct Login",
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = if (isPhoneMode) {
+                                "Mobile detected — we'll send an OTP"
+                            } else {
+                                "Enter your email or mobile number"
+                            },
+                            fontSize = 12.sp,
+                            color = TextMuted
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -369,16 +336,13 @@ fun LoginScreen(
                                 verificationId = null
                                 otpCode = ""
                             }
-                            if (forcePhoneMode != null && it.isBlank()) {
-                                forcePhoneMode = null
-                            }
                         },
                         enabled = verificationId == null,
                         label = {
-                            Text(if (isPhoneMode) "Mobile Number" else "Mobile No. or Email")
+                            Text(if (isPhoneMode) "Mobile Number" else "Email or Mobile No.")
                         },
                         placeholder = {
-                            Text(if (isPhoneMode) "+91 98765 43210" else "name@example.com or 9876543210")
+                            Text("name@example.com or 9876543210")
                         },
                         leadingIcon = {
                             Icon(
@@ -399,7 +363,7 @@ fun LoginScreen(
                             null
                         },
                         keyboardOptions = KeyboardOptions(
-                            keyboardType = if (isPhoneMode) KeyboardType.Phone else KeyboardType.Email
+                            keyboardType = KeyboardType.Email
                         ),
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
@@ -740,29 +704,6 @@ fun LoginScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
         }
-    }
-}
-
-@Composable
-private fun ModeChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .clip(RoundedCornerShape(9.dp))
-            .background(if (selected) OceanBlue else Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 5.dp)
-    ) {
-        Text(
-            text = label,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            color = if (selected) Color.White else TextSecondary
-        )
     }
 }
 
