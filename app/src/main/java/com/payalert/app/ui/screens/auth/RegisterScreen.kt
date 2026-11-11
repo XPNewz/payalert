@@ -129,8 +129,8 @@ fun RegisterScreen(
                     if (errorMessage != null) {
                         InfoNotice(
                             message = errorMessage!!,
-                            bgColor = Color(0x2EEF4444),
-                            textColor = Color(0xFFF87171)
+                            bgColor = Color(0xFFFEF2F2),
+                            textColor = Color(0xFFDC2626)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                     }

@@ -1,6 +1,7 @@
 package com.payalert.app.ui.screens.request
 
 import android.widget.Toast
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -476,9 +477,11 @@ fun RequestCardHub(
     Card(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Color(0xFFEEF2F8)),
+        border = BorderStroke(1.dp, Color(0xFFE6EDF9)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         modifier = Modifier
             .fillMaxWidth()
+            .animateContentSize()
             .clickable { onViewDetails() }
     ) {
         Column(

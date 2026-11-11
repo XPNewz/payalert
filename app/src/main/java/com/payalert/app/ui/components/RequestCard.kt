@@ -186,21 +186,21 @@ fun RequestCard(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(Color(0x2E6366F1))
+                                .background(Color(0xFFEEF2FF))
                                 .padding(horizontal = 6.dp, vertical = 3.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     imageVector = Icons.Default.Image,
                                     contentDescription = "Proof Attached",
-                                    tint = Color(0xFF818CF8),
+                                    tint = Color(0xFF4F46E5),
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = "Proof Attached",
                                     fontSize = 10.sp,
-                                    color = Color(0xFF818CF8),
+                                    color = Color(0xFF4F46E5),
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -214,13 +214,13 @@ fun RequestCard(
                             modifier = Modifier
                                 .size(28.dp)
                                 .clip(CircleShape)
-                                .background(Color(0x2EEF4444))
+                                .background(Color(0xFFFEF2F2))
                                 .clickable { onDeleteClick() }
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Delete,
                                 contentDescription = "Delete Request",
-                                tint = Color(0xFFF87171),
+                                tint = Color(0xFFDC2626),
                                 modifier = Modifier.size(15.dp)
                             )
                         }

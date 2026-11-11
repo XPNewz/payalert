@@ -67,7 +67,34 @@ fun PayAlertNavHost(
 
     NavHost(
         navController = navController,
-        startDestination = startDestination
+        startDestination = startDestination,
+        enterTransition = {
+            fadeIn(animationSpec = tween(240, easing = FastOutSlowInEasing)) +
+                slideIntoContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                    animationSpec = tween(260, easing = FastOutSlowInEasing),
+                    initialOffset = { it / 6 }
+                )
+        },
+        exitTransition = {
+            fadeOut(animationSpec = tween(200, easing = FastOutSlowInEasing))
+        },
+        popEnterTransition = {
+            fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)) +
+                slideIntoContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                    animationSpec = tween(240, easing = FastOutSlowInEasing),
+                    initialOffset = { it / 8 }
+                )
+        },
+        popExitTransition = {
+            fadeOut(animationSpec = tween(200, easing = FastOutSlowInEasing)) +
+                slideOutOfContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                    animationSpec = tween(220, easing = FastOutSlowInEasing),
+                    targetOffset = { it / 6 }
+                )
+        }
     ) {
         // --- INTRO / SPLASH ---
         composable(Screen.Intro.route) {

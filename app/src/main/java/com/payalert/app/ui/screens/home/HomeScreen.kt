@@ -1,6 +1,13 @@
 package com.payalert.app.ui.screens.home
 
 import android.widget.Toast
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -86,6 +93,7 @@ import com.payalert.app.ui.theme.TextPrimary
 import com.payalert.app.ui.theme.TextSecondary
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Locale
 
 /**
@@ -241,14 +249,22 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         // Left typography
+                        val dynamicGreeting = remember {
+                            val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+                            when {
+                                hour in 5..11 -> "Good morning,"
+                                hour in 12..16 -> "Good afternoon,"
+                                else -> "Good evening,"
+                            }
+                        }
                         Column(
                             modifier = Modifier.weight(1.15f)
                         ) {
                             Text(
-                                text = "Welcome back,",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = TextMuted
+                                text = dynamicGreeting,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = OceanBlue
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -751,10 +767,12 @@ fun ActivityItemCard(
     Card(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Color(0xFFF0F4F8)),
+        border = BorderStroke(1.dp, Color(0xFFE6EDF9)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp)
+            .animateContentSize()
             .clickable { onClick() }
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -1067,6 +1085,26 @@ private data class Quadruple<A, B, C, D>(
  */
 @Composable
 fun HeroPaymentIllustration() {
+    val heroAnim = rememberInfiniteTransition(label = "heroIllustration")
+    val bellBobY by heroAnim.animateFloat(
+        initialValue = 13f,
+        targetValue = 19f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "bellBob"
+    )
+    val chimeAlpha by heroAnim.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "chimeAlpha"
+    )
+
     Box(
         modifier = Modifier
             .size(width = 130.dp, height = 120.dp),
@@ -1137,16 +1175,16 @@ fun HeroPaymentIllustration() {
             }
         }
 
-        // 3D-styled Blue Alert Bell with chime soundwaves
+        // 3D-styled Blue Alert Bell with animated chime soundwaves
         Box(
             modifier = Modifier
-                .graphicsLayer(translationX = 26f, translationY = 16f)
+                .graphicsLayer(translationX = 26f, translationY = bellBobY)
                 .size(46.dp),
             contentAlignment = Alignment.Center
         ) {
             // Chime lines Canvas
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val blue = Color(0xFF1E6BFB)
+                val blue = Color(0xFF1E6BFB).copy(alpha = chimeAlpha)
                 // Draw radiating chime wave curves
                 drawArc(
                     color = blue,

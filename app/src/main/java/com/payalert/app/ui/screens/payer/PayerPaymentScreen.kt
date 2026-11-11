@@ -278,8 +278,8 @@ fun PayerPaymentScreen(
                     if (errorMessage != null) {
                         InfoNotice(
                             message = errorMessage!!,
-                            bgColor = Color(0x2EEF4444),
-                            textColor = Color(0xFFF87171)
+                            bgColor = Color(0xFFFEF2F2),
+                            textColor = Color(0xFFDC2626)
                         )
                     }
 
@@ -588,7 +588,7 @@ fun PayerPaymentScreen(
                     } else if (req.statusEnum == PaymentRequestStatus.PROOF_SUBMITTED) {
                         InfoNotice(
                             message = "Payment proof screenshot has been submitted. You can confirm and mark it as Paid below.",
-                            bgColor = Color(0x2E3B82F6),
+                            bgColor = Color(0xFFEEF4FF),
                             textColor = CyanLaser
                         )
                         if (isPayer) {
@@ -625,7 +625,7 @@ fun PayerPaymentScreen(
                     } else if (req.statusEnum == PaymentRequestStatus.VERIFIED_PAID) {
                         InfoNotice(
                             message = "Payment has been verified with the merchant and marked as Paid.",
-                            bgColor = Color(0x2E10B981),
+                            bgColor = Color(0xFFDCFCE7),
                             textColor = EmeraldAccent
                         )
                     }

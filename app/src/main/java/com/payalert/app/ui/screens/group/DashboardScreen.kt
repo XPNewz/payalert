@@ -423,7 +423,7 @@ fun DashboardScreen(
                                             text = "GROUP PASS CODE",
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = CyanLaser,
+                                            color = NavyPrimary,
                                             letterSpacing = 1.sp
                                         )
 
@@ -434,7 +434,7 @@ fun DashboardScreen(
                                             fontSize = 20.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             fontFamily = FontFamily.Monospace,
-                                            color = Color.White,
+                                            color = TextPrimary,
                                             letterSpacing = 2.sp,
                                             maxLines = 1,
                                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
@@ -445,8 +445,7 @@ fun DashboardScreen(
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(10.dp))
-                                            .background(SurfaceMuted)
-                                            .border(1.dp, CardBorder, RoundedCornerShape(10.dp))
+                                            .background(if (inviteCopiedRecently) EmeraldAccent else NavyPrimary)
                                             .clickable {
                                                 val code = activeInvite?.code?.takeIf { it.isNotBlank() && it != "------" }
                                                     ?: groupId
@@ -745,8 +744,8 @@ private fun UrgentIncomingAlertHeroCard(
 
     Card(
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1708)),
-        border = BorderStroke(2.dp, Color(0xFFF59E0B).copy(alpha = pulseBorderAlpha)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFBEB)),
+        border = BorderStroke(1.5.dp, Color(0xFFF59E0B).copy(alpha = pulseBorderAlpha)),
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
         modifier = Modifier
             .fillMaxWidth()
@@ -763,12 +762,12 @@ private fun UrgentIncomingAlertHeroCard(
                 modifier = Modifier
                     .size(42.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF332200))
+                    .background(Color(0xFFFEF3C7))
             ) {
                 Icon(
                     imageVector = Icons.Default.NotificationsActive,
                     contentDescription = null,
-                    tint = Color(0xFFF59E0B),
+                    tint = Color(0xFFD97706),
                     modifier = Modifier.size(24.dp)
                 )
             }
@@ -777,13 +776,13 @@ private fun UrgentIncomingAlertHeroCard(
 
             Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    PulsingDot(color = Color(0xFFF59E0B), size = 6.dp)
+                    PulsingDot(color = Color(0xFFD97706), size = 6.dp)
                     Spacer(modifier = Modifier.width(5.dp))
                     Text(
                         text = "PAYMENT REQUEST FOR YOU",
                         fontSize = 9.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFFF59E0B),
+                        color = Color(0xFFB45309),
                         letterSpacing = 0.5.sp,
                         maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
@@ -805,7 +804,7 @@ private fun UrgentIncomingAlertHeroCard(
                     text = "Amount: ₹${String.format(Locale.US, "%.2f", request.amount)}",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFFFBBF24)
+                    color = Color(0xFFB45309)
                 )
             }
 
@@ -813,13 +812,13 @@ private fun UrgentIncomingAlertHeroCard(
 
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xFFF59E0B))
-                    .padding(horizontal = 10.dp, vertical = 7.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFFD97706))
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Text(
                     text = "PAY NOW",
-                    color = Color.Black,
+                    color = Color.White,
                     fontWeight = FontWeight.Bold,
                     fontSize = 11.sp
                 )

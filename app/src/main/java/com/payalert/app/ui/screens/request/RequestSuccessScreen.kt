@@ -65,7 +65,7 @@ fun RequestSuccessScreen(
                     modifier = Modifier
                         .size(76.dp)
                         .clip(CircleShape)
-                        .background(Color(0x2E10B981))
+                        .background(Color(0xFFDCFCE7))
                 ) {
                     Icon(
                         imageVector = Icons.Default.CheckCircle,

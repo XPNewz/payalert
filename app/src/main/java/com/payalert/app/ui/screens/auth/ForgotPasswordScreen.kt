@@ -101,8 +101,8 @@ fun ForgotPasswordScreen(
                     if (message != null) {
                         InfoNotice(
                             message = message!!,
-                            bgColor = if (isSuccess) Color(0x2E10B981) else Color(0x2EEF4444),
-                            textColor = if (isSuccess) Color(0xFF34D399) else Color(0xFFF87171)
+                            bgColor = if (isSuccess) Color(0xFFDCFCE7) else Color(0xFFFEF2F2),
+                            textColor = if (isSuccess) Color(0xFF16A34A) else Color(0xFFDC2626)
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                     }
