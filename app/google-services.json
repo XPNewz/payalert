@@ -14,42 +14,13 @@
       },
       "oauth_client": [
         {
-          "client_id": "873257966360-p6uu32lotrb7nad75t9dj3lbg8rb5fid.apps.googleusercontent.com",
+          "client_id": "873257966360-f8i1lg01t1obi0rnf07m8uo31pl1fevn.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.payalert.app.debug",
-            "certificate_hash": "da39a3ee5e6b4b0d3255bfef95601890afd80709"
+            "certificate_hash": "43143e3d79d99a2cb975cb39f3b533868071f9c5"
           }
         },
-        {
-          "client_id": "873257966360-s7g71kl38vpqe0iakggungeu9ndjn9l3.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
-      "api_key": [
-        {
-          "current_key": "AIzaSyADHdGXt6xxuwnqG_NA2NsWWw9IQZXR1fY"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "873257966360-s7g71kl38vpqe0iakggungeu9ndjn9l3.apps.googleusercontent.com",
-              "client_type": 3
-            }
-          ]
-        }
-      }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:873257966360:android:fcd1164ac7f23a762bdc6e",
-        "android_client_info": {
-          "package_name": "com.payalert.app"
-        }
-      },
-      "oauth_client": [
         {
           "client_id": "873257966360-s7g71kl38vpqe0iakggungeu9ndjn9l3.apps.googleusercontent.com",
           "client_type": 3
